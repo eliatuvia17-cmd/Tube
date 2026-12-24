@@ -78,6 +78,9 @@ html.lock,html.lock body{overflow:hidden}::-webkit-scrollbar{display:none}#rest{
 #player.land .box{position:fixed;top:50%;left:50%;width:100vh;width:100dvh;height:100vw;height:100dvw;aspect-ratio:auto;transform:translate(-50%,-50%) rotate(90deg)}
 #player.land .unland{display:block;position:absolute;top:8px;left:env(safe-area-inset-top);background:#0009;color:#fff;z-index:3}
 @media(orientation:landscape){#player.land .box{width:100vw;height:100vh;height:100dvh;transform:translate(-50%,-50%)}}
+#player.mini .mc{top:8px;left:8px;right:auto;bottom:auto}
+#player.mini .mc button,#player.mini #pbar .x{width:36px;height:36px;border-radius:50%;padding:0;background:#0008;color:#fff;font-size:17px}
+#player.mini #pbar{top:8px;right:8px}
 </style></head><body>
 <p id="status"></p><main id="main"></main>
 <div id="player" hidden></div><div id="shorts" hidden></div>
@@ -146,7 +149,7 @@ function onHold(e,fn){let t,x,y;e.addEventListener("pointerdown",v=>{x=v.clientX
   for(const n of ["pointerup","pointercancel"])e.addEventListener(n,()=>clearTimeout(t))}
 const ICON={home:"M3 10.5 12 3l9 7.500V21h-6v-6H9v6H3z",shorts:"M8 2h8a2 2 0 012 2v16a2 2 0 01-2 2H8a2 2 0 01-2-2V4a2 2 0 012-2zM10 8.500v7l5.500-3.500z",subs:"M7 3h10M5 7h14M5 11h14a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2zM10 13.500v5l4.500-2.500z",saved:"M7 3h10a2 2 0 012 2v16l-7-3.500L5 21V5a2 2 0 012-2z"};
 function frame(v,extra){
-  const f=el("iframe",{allow:"autoplay; encrypted-media; fullscreen",referrerPolicy:"strict-origin-when-cross-origin"});
+  const f=el("iframe",{allow:"autoplay; encrypted-media; fullscreen",allowFullscreen:true,referrerPolicy:"strict-origin-when-cross-origin"});
   f.setAttribute("sandbox","allow-scripts allow-same-origin allow-presentation");
   f.src=`https://www.youtube.com/embed/${v.id}?enablejsapi=1&playsinline=1&rel=0&origin=${location.origin}${extra}`;return f
 }
@@ -180,9 +183,8 @@ function play(v){
   const f=frame(v,"&autoplay=1"),box=el("div",{className:"box"},f),bar=el("div",{id:"pbar"},
     el("button",{className:"min",textContent:"⌄",ariaLabel:"הקטן",onclick:()=>mini(true)}),el("button",{className:"x",textContent:"✕",ariaLabel:"סגור",onclick:closeVideo}));
   box.append(el("div",{className:"grow"}));const pp=el("button",{textContent:"⏸",ariaLabel:"ניגון או עצירה",onclick:()=>VP?.getPlayerState?.()==1?VP.pauseVideo():VP?.playVideo?.()});
-  const skip=(t,n,l)=>el("button",{textContent:t,ariaLabel:l,onclick:()=>VP?.seekTo?.(VP.getCurrentTime()+n,true)});
-  bar.insertBefore(el("button",{className:"min",textContent:"⛶",ariaLabel:"מסך מלא לרוחב",onclick:()=>{P.className="land"}}),bar.lastChild);
-  box.append(el("div",{className:"mc"},skip("⏪",-10,"10 שניות אחורה"),pp,skip("⏩",10,"10 שניות קדימה")),el("button",{className:"unland",textContent:"✕",ariaLabel:"יציאה ממסך מלא",onclick:()=>mini(false)}));
+  
+  box.append(el("div",{className:"mc"},pp));
   P.replaceChildren(bar,box,el("div",{id:"rest"}));info();dragMini(box.querySelector(".grow"));
   const rest=$("#rest");let ry;rest.ontouchstart=e=>ry=rest.scrollTop==0&&e.target.closest(".now")?e.touches[0].clientY:null;rest.ontouchend=e=>{if(ry!=null&&e.changedTouches[0].clientY-ry>50)mini(true)};
   let y;bar.ontouchstart=e=>y=e.touches[0].clientY;bar.ontouchend=e=>{if(e.changedTouches[0].clientY-y>50)mini(true)};
