@@ -89,7 +89,14 @@ html.lock,html.lock body{overflow:hidden}::-webkit-scrollbar{display:none}#rest{
 #player.mini #ctl{display:none}
 #player.land .box{display:flex;flex-direction:column}#player.land .box iframe{flex:1;min-height:0;aspect-ratio:auto}
 @media(orientation:landscape){#player:not(.mini) .box{display:flex;flex-direction:column}#player:not(.mini) .box iframe{flex:1;min-height:0;aspect-ratio:auto}}
+#splash{position:fixed;inset:0;z-index:20;background:#185cbe;display:grid;place-items:center;animation:bye .3s 1.6s forwards}
+#splash svg{width:170px;height:170px;overflow:visible}
+#splash .ring{transform-origin:50% 57%;animation:pop .55s cubic-bezier(.3,1.6,.5,1) both}
+#splash .kip{animation:drop .6s .5s cubic-bezier(.3,1.5,.5,1) both}
+@keyframes pop{from{transform:scale(0);opacity:0}}@keyframes drop{from{transform:translateY(-70px);opacity:0}}
+@keyframes bye{to{opacity:0;visibility:hidden}}
 </style></head><body>
+<div id="splash" aria-hidden="true"><svg viewBox="0 0 100 100"><g class="ring"><circle cx="50" cy="57" r="27" fill="none" stroke="#fff" stroke-width="5"/><path d="M43 45v24l21-12z" fill="#fff"/></g><path class="kip" d="M30 35Q50 8 70 35Q50 30 30 35Z" fill="#0a235a" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg></div>
 <p id="status"></p><main id="main"></main>
 <div id="player" hidden></div><div id="shorts" hidden></div>
 <nav></nav>
@@ -341,6 +348,7 @@ async function avatars(){
   try{const j=await api("channels",{part:"snippet",maxResults:50,id:m.map(c=>c.id).join()});
     for(const i of j.items||[])m.find(c=>c.id==i.id).img=i.snippet.thumbnails.default.url;keep("channels",channels)}catch{}
 }
+setTimeout(()=>$("#splash")?.remove(),2000);
 (async()=>{
   document.head.append(el("script",{src:"https://www.youtube.com/iframe_api"}));
   db=await openDB();
