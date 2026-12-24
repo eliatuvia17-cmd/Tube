@@ -36,6 +36,16 @@ nav .on{color:var(--fg)}nav svg{width:24px;height:24px;fill:none;stroke:currentC
 #gear{position:absolute;bottom:90px;right:10px;border-radius:50%;width:44px;height:44px;padding:0;background:#0009;color:#fff;font-size:22px}
 #sheet{position:absolute;bottom:0;inset-inline:0;background:var(--card);color:var(--fg);border-radius:16px 16px 0 0;padding:12px}
 #sheet button{display:block;width:100%;text-align:start;background:none}
+#player{display:flex;flex-direction:column;overflow:hidden;padding-bottom:0;background:var(--bg);color:var(--fg)}
+#player .box{width:100%;flex:none;position:relative;background:#000;color:#fff}
+#pbar{display:flex;justify-content:space-between;background:#000}#pbar button{background:none;color:#fff}#pbar .x{display:none}
+#rest{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 12px 30px}
+#player .end{position:absolute;inset:0;background:#000;border-radius:0;color:#fff}
+#player.mini{top:auto;bottom:calc(58px + env(safe-area-inset-bottom));height:72px;flex-direction:row;padding:0;box-shadow:0 -1px 6px #0006;background:var(--card)}
+#player.mini .box{width:128px;height:72px}#player.mini #pbar{order:2;background:none;align-items:center}
+#player.mini #pbar button{color:var(--fg)}#player.mini #pbar .x{display:block}#player.mini .min{display:none}
+#player.mini #rest{padding:8px;font-size:13px;overflow:hidden}#player.mini #rest>*:not(.now){display:none}#player.mini h3{margin:0}
+#gear{top:calc(8px + env(safe-area-inset-top));bottom:auto;left:8px;right:auto;font-size:24px}
 </style></head><body>
 <p id="status"></p><main id="main"></main>
 <div id="player" hidden></div><div id="shorts" hidden></div>
@@ -102,16 +112,34 @@ function frame(v,extra){
   f.src=`https://www.youtube.com/embed/${v.id}?enablejsapi=1&playsinline=1&rel=0&origin=${location.origin}${extra}`;return f
 }
 const whenYT=fn=>window.YT?.Player?fn():setTimeout(whenYT,200,fn);
+let VP,cur,cc=false;
+const noCaptions=p=>{if(!cc)try{p.unloadModule("captions")}catch{}};
+function closeVideo(){const P=$("#player");P.hidden=true;P.className="";P.replaceChildren();VP=null}
+function mini(on){$("#player").className=on?"mini":""}
+function info(){
+  const all=list(["UULF","UULV"]).filter(v=>v.id!=cur.id),
+    more=[...all.filter(v=>v.c==cur.c),...all.filter(v=>v.c!=cur.c)].slice(0,40);
+  $("#rest").replaceChildren(el("div",{className:"now",onclick:()=>mini(false)},el("h3",{textContent:cur.t}),el("small",{textContent:name(cur)})),
+    el("div",{className:"row"},avatar(cur.c),el("button",{style:"flex:1;text-align:start",textContent:name(cur),onclick:e=>{e.stopPropagation();mini(true);openChannel(cur.c)}})),
+    ...more.map(v=>card(v)));
+  $("#rest").scrollTop=0
+}
 function play(v){
-  const P=$("#player"),box=el("div",{className:"box"});P.hidden=false;
-  const start=()=>{const f=frame(v,"&autoplay=1");box.replaceChildren(f);whenYT(()=>{const p=new YT.Player(f,{events:{onStateChange:e=>{const id=p.getVideoData().video_id;
-    if(e.data==0||(id&&id!=v.id)){p.destroy();box.replaceChildren(el("button",{textContent:"נגן שוב",onclick:start}))}}}})})};
-  P.replaceChildren(el("button",{textContent:"⌄",ariaLabel:"סגור",onclick:()=>{P.hidden=true;P.replaceChildren()}}),box,el("h3",{textContent:v.t}),el("p",{textContent:name(v)}));start()
+  const P=$("#player");cur=v;P.hidden=false;mini(false);if(ready)SP.pauseVideo();
+  if(VP?.loadVideoById){$("#player .end")?.remove();VP.loadVideoById(v.id);info();return}
+  const f=frame(v,"&autoplay=1"),box=el("div",{className:"box"},f),bar=el("div",{id:"pbar"},
+    el("button",{className:"min",textContent:"⌄",ariaLabel:"הקטן",onclick:()=>mini(true)}),el("button",{className:"x",textContent:"✕",ariaLabel:"סגור",onclick:closeVideo}));
+  P.replaceChildren(bar,box,el("div",{id:"rest"}));info();
+  let y;bar.ontouchstart=e=>y=e.touches[0].clientY;bar.ontouchend=e=>{if(e.changedTouches[0].clientY-y>50)mini(true)};
+  whenYT(()=>{const p=VP=new YT.Player(f,{events:{onApiChange:()=>noCaptions(p),onStateChange:e=>{
+    const id=p.getVideoData().video_id;if(id&&id!=cur.id)return p.loadVideoById(cur.id);
+    if(e.data==1){noCaptions(p);$("#player .end")?.remove()}
+    if(e.data==0)box.append(el("button",{className:"end",textContent:"נגן שוב",onclick:()=>{p.seekTo(0);p.playVideo()}}))}}})})
 }
 // one Shorts player for the whole session, so sound stays allowed after it first starts
 let kind="v",SP,ready=false,items=[],pos=0,cover,fx;
 const flash=t=>{fx.textContent=t;clearTimeout(fx.t);fx.t=setTimeout(()=>fx.textContent="",700)};
-let base=1,cc=false,poster,badge;
+let base=1,poster,badge;
 const still=v=>`url(${thumb(v)})`;
 function mark(fast){badge.textContent=fast?"2×":base!=1?base+"×":""}
 function load(n){
@@ -120,7 +148,7 @@ function load(n){
   SP.loadVideoById(items[n].id);SP.unMute();
   if(items[n+1])new Image().src=thumb(items[n+1]);
 }
-function openAt(all,i){items=all;pos=i;tab="s";render();load(i)}
+function openAt(all,i){closeVideo();items=all;pos=i;tab="s";render();load(i)}
 function openChannel(id){filter=id;tab="v";shown=30;q="";render();scrollTo(0,0)}
 function settings(){
   const close=()=>$("#sheet")?.remove();if($("#sheet"))return close();
@@ -136,14 +164,15 @@ function showShorts(){
   if(!items.length)items=list(["UUSH"]);if(!items.length){S.hidden=true;return}
   if(!items[pos])pos=0;const f=frame(items[pos],"&autoplay=1&controls=0&fs=0&disablekb=1&iv_load_policy=3");
   cover=el("div",{id:"cover",hidden:true});badge=el("div",{id:"badge"});poster=el("div",{id:"poster",hidden:true});
-  S.append(el("div",{id:"stage"},f,poster,cover,badge),el("button",{id:"gear",textContent:"⚙",ariaLabel:"הגדרות",onclick:settings}));gestures(cover);
+  S.append(el("div",{id:"stage"},f,poster,cover,badge),el("button",{id:"gear",textContent:"⋮",ariaLabel:"עוד",onclick:settings}));gestures(cover);
   whenYT(()=>SP=new YT.Player(f,{events:{
     onReady:()=>{ready=true;if(tab=="s"){SP.unMute();SP.playVideo()}},
     onStateChange:e=>{
       if(tab!="s"){if(e.data==1)SP.pauseVideo();return}
       const id=SP.getVideoData().video_id;if(id&&id!=items[pos].id)return load(pos);
       // the cover goes on only after playback started, so iOS can get its first tap
-      if(e.data==1){cover.hidden=false;poster.hidden=true;SP.setPlaybackRate(base);mark()}if(e.data==0){SP.seekTo(0);SP.playVideo()}},
+      if(e.data==1){cover.hidden=false;poster.hidden=true;SP.setPlaybackRate(base);mark();noCaptions(SP)}if(e.data==0){SP.seekTo(0);SP.playVideo()}},
+    onApiChange:()=>noCaptions(SP),
     onError:()=>{poster.hidden=true;load(pos+1)}}}));
 }
 function gestures(c){
@@ -171,7 +200,7 @@ function card(v,open){
 function icon(k){const s=document.createElementNS("http://www.w3.org/2000/svg","svg");s.setAttribute("viewBox","0 0 24 24");s.innerHTML=`<path d="${ICON[k]}"/>`;return s}
 function render(){
   const M=$("#main");
-  $("nav").replaceChildren(...[["v","דף הבית","home"],["s","Shorts","shorts"],["c","ערוצים","subs"]].map(([k,t,i])=>el("button",{className:tab==k?"on":"",onclick:()=>{tab=k;shown=30;filter="";if(k=="s"){const all=list(["UUSH"]);if(!SP||items.length!=all.length){const id=items[pos]?.id;items=all;pos=Math.max(0,all.findIndex(v=>v.id==id))}}render();scrollTo(0,0)}},icon(i),t)));
+  $("nav").replaceChildren(...[["v","דף הבית","home"],["s","Shorts","shorts"],["c","ערוצים","subs"]].map(([k,t,i])=>el("button",{className:tab==k?"on":"",onclick:()=>{tab=k;shown=30;filter="";if(k=="s")closeVideo();else if(!$("#player").hidden)mini(true);if(k=="s"){const all=list(["UUSH"]);if(!SP||items.length!=all.length){const id=items[pos]?.id;items=all;pos=Math.max(0,all.findIndex(v=>v.id==id))}}render();scrollTo(0,0)}},icon(i),t)));
   if(tab=="s"){M.replaceChildren();showShorts();return}
   $("#shorts").classList.add("off");if(ready)SP.pauseVideo();
   if(tab=="c"){
