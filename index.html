@@ -81,6 +81,14 @@ html.lock,html.lock body{overflow:hidden}::-webkit-scrollbar{display:none}#rest{
 #player.mini .mc{top:8px;left:8px;right:auto;bottom:auto}
 #player.mini .mc button,#player.mini #pbar .x{width:36px;height:36px;border-radius:50%;padding:0;background:#0008;color:#fff;font-size:17px}
 #player.mini #pbar{top:8px;right:8px}
+@media(orientation:landscape){#player:not(.mini){overflow:hidden;background:#000;z-index:9}#player:not(.mini) #pbar,#player:not(.mini) #rest{display:none}
+#player:not(.mini) .box{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;aspect-ratio:auto}}
+#player .box{aspect-ratio:auto;display:block;place-items:normal}#player .box iframe{display:block;height:auto;aspect-ratio:16/9}
+#ctl{display:flex;align-items:center;gap:6px;direction:ltr;background:#000;color:#fff;padding:2px 8px}
+#ctl button{background:none;color:#fff;padding:8px 6px}#ctl input{flex:1;min-width:0;width:auto;margin:0;padding:0;background:none;accent-color:#f00}#ctl small{font-size:11px;white-space:nowrap}
+#player.mini #ctl{display:none}
+#player.land .box{display:flex;flex-direction:column}#player.land .box iframe{flex:1;min-height:0;aspect-ratio:auto}
+@media(orientation:landscape){#player:not(.mini) .box{display:flex;flex-direction:column}#player:not(.mini) .box iframe{flex:1;min-height:0;aspect-ratio:auto}}
 </style></head><body>
 <p id="status"></p><main id="main"></main>
 <div id="player" hidden></div><div id="shorts" hidden></div>
@@ -180,11 +188,19 @@ function info(){
 function play(v){
   const P=$("#player");cur=v;P.hidden=false;mini(false);if(ready)SP.pauseVideo();
   if(VP?.loadVideoById){$("#player .end")?.remove();VP.loadVideoById(v.id);info();return}
-  const f=frame(v,"&autoplay=1"),box=el("div",{className:"box"},f),bar=el("div",{id:"pbar"},
+  const f=frame(v,"&autoplay=1&controls=0&fs=0&iv_load_policy=3"),box=el("div",{className:"box"},f),bar=el("div",{id:"pbar"},
     el("button",{className:"min",textContent:"⌄",ariaLabel:"הקטן",onclick:()=>mini(true)}),el("button",{className:"x",textContent:"✕",ariaLabel:"סגור",onclick:closeVideo}));
   box.append(el("div",{className:"grow"}));const pp=el("button",{textContent:"⏸",ariaLabel:"ניגון או עצירה",onclick:()=>VP?.getPlayerState?.()==1?VP.pauseVideo():VP?.playVideo?.()});
   
   box.append(el("div",{className:"mc"},pp));
+  bar.insertBefore(el("button",{className:"min",textContent:"⤢",style:"font-size:26px",ariaLabel:"מסך מלא",onclick:()=>{P.className="land"}}),bar.lastChild);
+  const seek=el("input",{type:"range",min:0,max:1000,value:0,ariaLabel:"מיקום בסרטון"}),time=el("small"),
+    fmt=t=>{const h=t/3600|0,m=(t/60|0)%60;return(h?h+":"+String(m).padStart(2,"0"):m)+":"+String(t%60|0).padStart(2,"0")},
+    pb=el("button",{textContent:"⏯",ariaLabel:"ניגון או עצירה",onclick:()=>VP?.getPlayerState?.()==1?VP.pauseVideo():VP?.playVideo?.()}),
+    sp=el("button",{textContent:"1×",ariaLabel:"מהירות",onclick:()=>{const R=[1,1.25,1.5,2,0.75],n=R[(R.indexOf(VP?.getPlaybackRate?.())+1)%R.length];VP?.setPlaybackRate?.(n);sp.textContent=n+"×"}});
+  let held=false;seek.oninput=()=>{held=true};seek.onchange=()=>{held=false;VP?.seekTo?.(seek.value/1000*VP.getDuration(),true)};
+  box.append(el("div",{id:"ctl"},pb,seek,time,sp));
+  clearInterval(play.t);play.t=setInterval(()=>{const d=VP?.getDuration?.();if(!d)return;const c=VP.getCurrentTime();if(!held)seek.value=c/d*1000;time.textContent=fmt(c)+" / "+fmt(d);sp.textContent=VP.getPlaybackRate()+"×"},500);
   P.replaceChildren(bar,box,el("div",{id:"rest"}));info();dragMini(box.querySelector(".grow"));
   const rest=$("#rest");let ry;rest.ontouchstart=e=>ry=rest.scrollTop==0&&e.target.closest(".now")?e.touches[0].clientY:null;rest.ontouchend=e=>{if(ry!=null&&e.changedTouches[0].clientY-ry>50)mini(true)};
   let y;bar.ontouchstart=e=>y=e.touches[0].clientY;bar.ontouchend=e=>{if(e.changedTouches[0].clientY-y>50)mini(true)};
