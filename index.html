@@ -63,6 +63,7 @@ header{display:flex;align-items:center;gap:8px;padding:10px 0;font-size:20px;fon
 #ssave svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8}#ssave.on svg{fill:#fff}
 nav svg,nav .on svg{stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round;width:26px;height:26px}nav button{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .chips{display:flex;gap:8px;margin:10px 0}.chips button{padding:6px 14px;border-radius:9px}.chips .go{border-radius:9px;background:var(--fg);color:var(--bg)}
+img.av[src=""]{visibility:hidden}
 </style></head><body>
 <p id="status"></p><main id="main"></main>
 <div id="player" hidden></div><div id="shorts" hidden></div>
@@ -238,13 +239,13 @@ function render(){
   if(tab=="s"){M.replaceChildren();showShorts();return}
   $("#shorts").classList.add("off");if(ready)SP.pauseVideo();
   if(tab=="m"){M.replaceChildren(title("שמורים"),...(saved.length?saved.map(v=>card(v)):[el("p",{textContent:"לוחצים על סימן השמירה ליד סרטון, והוא יופיע כאן."})]));return}
-  if(tab=="c"&&!manage&&key){
-    const box=el("div",{style:"min-height:70vh"},title("הערוצים שלי"),...channels.map(c=>el("div",{className:"ch",onclick:()=>{if(!manage)openChannel(c.id)}},avatar(c.id),el("span",{textContent:c.name}),"‹")));
+  if(tab=="c"&&!manage&&(key||channels.length)){
+    const box=el("div",{style:"min-height:70vh"},title("הערוצים שלי"),key?"":el("p",{textContent:"חסר מפתח, לכן אין סרטונים חדשים. לחיצה ארוכה על אייקון ערוצים פותחת את השדה."}),...channels.map(c=>el("div",{className:"ch",onclick:()=>{if(!manage)openChannel(c.id)}},avatar(c.id),el("span",{textContent:c.name}),"‹")));
     M.replaceChildren(box);return}
   if(tab=="c"){
     const inp=el("input",{placeholder:"קישור לערוץ, @שם או קישור לסרטון",dir:"auto"});
     const k=el("input",{placeholder:"מפתח YouTube API",value:key,dir:"ltr",type:"password"});
-    M.replaceChildren(el("button",{textContent:"סיום",onclick:()=>{manage=false;render()}}),k,el("button",{textContent:"שמור מפתח",onclick:()=>{key=k.value.trim();keep("key",key);sync()}}),inp,
+    M.replaceChildren(el("button",{textContent:"סיום",onclick:()=>{manage=false;render()}}),k,el("button",{textContent:"שמור מפתח",onclick:()=>{if(!k.value.trim())return alert("השדה ריק");key=k.value.trim();keep("key",key);manage=false;render();sync()}}),inp,
       el("button",{className:"go",textContent:"הוסף ערוץ",onclick:async()=>{if(!key)return alert("קודם שומרים מפתח");try{await add(inp.value);render();sync()}catch(e){alert(e.message)}}}),
       ...channels.map(c=>el("div",{className:"row"},avatar(c.id),el("span",{style:"flex:1",textContent:c.name,onclick:()=>openChannel(c.id)}),el("button",{textContent:"הסר",onclick:()=>{if(!confirm("להסיר את "+c.name+"?"))return;channels=channels.filter(x=>x!=c);keep("channels",channels);$("#shorts").replaceChildren();ready=false;SP=null;items=[];pos=0;render()}}))));return}
   const out=el("div");
