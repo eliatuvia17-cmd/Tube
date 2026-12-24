@@ -1,0 +1,141 @@
+<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="הערוצים שלי">
+<title>הערוצים שלי</title><style>
+:root{--bg:#f3f6f8;--fg:#14232e;--card:#fff;--ac:#1d5c7a;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1a21;--fg:#e8eef2;--card:#192830;--ac:#7cc0dd}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px -apple-system,sans-serif;padding:env(safe-area-inset-top) 12px calc(80px + env(safe-area-inset-bottom))}
+button,input,select{font:inherit;font-size:16px;border:0;border-radius:10px;padding:10px 14px;background:var(--card);color:var(--fg)}
+.go{background:var(--ac);color:var(--bg)}input,select{width:100%;margin:6px 0}
+nav{position:fixed;bottom:0;inset-inline:0;display:flex;background:var(--card);padding-bottom:env(safe-area-inset-bottom);z-index:2}
+nav button{flex:1;border-radius:0}nav .on{color:var(--ac);font-weight:700}
+.v{margin:14px 0;cursor:pointer}.v img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:12px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:8px 0}
+iframe{border:0;width:100%;height:100%}
+#player{position:fixed;inset:0;background:#000;color:#fff;z-index:5;overflow-y:auto;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+#player .box{aspect-ratio:16/9;display:grid;place-items:center}
+#shorts{position:fixed;inset:0;background:#000;color:#fff;z-index:5;overflow-y:scroll;scroll-snap-type:y mandatory}
+.s{height:100dvh;position:relative;scroll-snap-align:start;scroll-snap-stop:always;background:center/contain no-repeat}
+.s .tap{position:absolute;inset:0}.s p{position:absolute;bottom:env(safe-area-inset-bottom);inset-inline:12px;text-shadow:0 1px 4px #000;pointer-events:none}
+.top{position:fixed;top:calc(8px + env(safe-area-inset-top));inset-inline-start:8px;z-index:9}
+[hidden]{display:none!important}
+</style></head><body>
+<p id="status"></p><main id="main"></main>
+<div id="player" hidden></div><div id="shorts" hidden></div>
+<nav></nav>
+<script>
+const DEFAULTS="haravshaked AlHamashmaut anafeam haravbenporat HaravSnirGueta Rabbirephaelabouhatseira ravmeireliyahu Haravyosefdeloya RabbiEyalAmrami Rega_Shel_Chochma MyTORAH LetanegB haravassi Haravrefael dorestzion TiferetHatorah HaravOvadiaYosef RabbiRosenblum Micha.Stocks".split(" ");
+const $=s=>document.querySelector(s);
+const el=(t,p={},...c)=>{const e=Object.assign(document.createElement(t),p);e.append(...c);return e};
+const store=(k,d)=>{try{return JSON.parse(localStorage[k])}catch{return d}};
+const keep=(k,v)=>{try{localStorage[k]=JSON.stringify(v)}catch{}};
+let key=store("key",""),channels=store("channels",[]),pending=store("pending",DEFAULTS),data={},db,tab="v",filter="",q="",shown=30,busy=false;
+
+const idb=(mode,fn)=>new Promise((ok,no)=>{const t=db.transaction("c",mode),r=fn(t.objectStore("c"));t.oncomplete=()=>ok(r.result);t.onerror=()=>no(t.error)});
+function openDB(){return new Promise((ok,no)=>{const r=indexedDB.open("yt",1);r.onupgradeneeded=()=>r.result.createObjectStore("c");r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
+async function api(path,p){const r=await fetch(`https://www.googleapis.com/youtube/v3/${path}?`+new URLSearchParams({...p,key}));const j=await r.json();if(!r.ok)throw Object.assign(Error(j.error.message),{code:r.status});return j}
+
+async function resolve(text){
+  text=text.trim();try{text=decodeURIComponent(text)}catch{}
+  let m,p={part:"snippet"};
+  if(m=text.match(/(?:youtu\.be\/|[?&]v=|\/shorts\/|\/live\/)([\w-]{11})/)){
+    const v=(await api("videos",{...p,id:m[1]})).items[0];if(!v)throw Error("הסרטון לא נמצא");p.id=v.snippet.channelId}
+  else if(m=text.match(/(UC[\w-]{22})/))p.id=m[1];
+  else if(m=text.match(/@([^\/?\s]+)/))p.forHandle=m[1];
+  else if(!/[\/\s]/.test(text))p.forHandle=text;
+  else throw Error("קישור לא מזוהה");
+  const c=(await api("channels",p)).items?.[0];if(!c)throw Error("הערוץ לא נמצא");
+  return{id:c.id,name:c.snippet.title}
+}
+async function add(text){const c=await resolve(text);if(!channels.some(x=>x.id==c.id)){channels.push(c);keep("channels",channels)}}
+
+// UULF=videos, UUSH=Shorts, UULV=streams
+async function syncList(ch,kind){
+  const k=ch.id+kind,old=data[k],known=new Set(old?.map(v=>v.id));let out=[],page="";
+  try{do{
+    const j=await api("playlistItems",{part:"snippet,contentDetails",maxResults:50,playlistId:kind+ch.id.slice(2),pageToken:page});
+    const items=j.items.filter(i=>i.contentDetails.videoPublishedAt).map(i=>({id:i.contentDetails.videoId,t:i.snippet.title,d:i.contentDetails.videoPublishedAt,c:ch.id}));
+    out.push(...items.filter(v=>!known.has(v.id)));
+    if(items.some(v=>known.has(v.id)))break;
+    page=j.nextPageToken||"";
+  }while(page)}catch(e){if(e.code!=404)throw e}
+  data[k]=out.concat(old||[]);await idb("readwrite",s=>s.put(data[k],k));
+}
+async function sync(){
+  if(busy||!key)return;busy=true;
+  try{
+    for(const h of [...pending]){$("#status").textContent="מוסיף @"+h;
+      try{await add(h)}catch(e){if(e.code)throw e;alert("@"+h+": "+e.message)}
+      pending=pending.filter(x=>x!=h);keep("pending",pending)}
+    for(const [i,c] of channels.entries()){$("#status").textContent=`טוען ${i+1}/${channels.length}: ${c.name}`;
+      for(const k of ["UULF","UUSH","UULV"])await syncList(c,k);render()}
+    $("#status").textContent="";
+  }catch(e){$("#status").textContent="שגיאה: "+e.message}
+  busy=false;render();
+}
+function list(kinds){return channels.filter(c=>!filter||c.id==filter).flatMap(c=>kinds.flatMap(k=>data[c.id+k]||[])).sort((a,b)=>b.d.localeCompare(a.d))}
+const thumb=v=>`https://i.ytimg.com/vi/${v.id}/hqdefault.jpg`;
+const name=v=>channels.find(c=>c.id==v.c)?.name||"";
+
+function frame(v,extra){
+  const f=el("iframe",{allow:"autoplay; encrypted-media; fullscreen",allowFullscreen:true,referrerPolicy:"strict-origin-when-cross-origin"});
+  // no popups or top navigation: links cannot leave the app
+  f.setAttribute("sandbox","allow-scripts allow-same-origin allow-presentation");
+  f.src=`https://www.youtube.com/embed/${v.id}?enablejsapi=1&playsinline=1&rel=0&origin=${location.origin}${extra}`;return f
+}
+function watch(f,v,on){
+  if(!window.YT?.Player)return;
+  const p=new YT.Player(f,{events:{onReady:()=>on.ready?.(p),onStateChange:e=>{
+    const id=p.getVideoData().video_id;
+    if(id&&id!=v.id){p.destroy();on.end()}else if(e.data==0)on.end(p);else if(e.data==1)on.play?.()},
+    onError:()=>on.error?.()}})
+}
+function play(v){
+  const P=$("#player"),box=el("div",{className:"box"});P.hidden=false;
+  const start=()=>{const f=frame(v,"&autoplay=1");box.replaceChildren(f);watch(f,v,{end:()=>box.replaceChildren(el("button",{textContent:"נגן שוב",onclick:start}))})};
+  P.replaceChildren(el("button",{textContent:"חזרה",onclick:()=>{P.hidden=true;P.replaceChildren()}}),box,el("h3",{textContent:v.t}),el("p",{textContent:name(v)}));start()
+}
+function openShorts(items,i){
+  const S=$("#shorts");let sound=false,player,n=0;S.hidden=false;
+  const snd=el("button",{className:"top",style:"inset-inline-start:90px",textContent:"הפעל קול",onclick:()=>{sound=!sound;sound?player?.unMute():player?.mute();player?.playVideo();snd.textContent=sound?"השתק":"הפעל קול"}});
+  const io=new IntersectionObserver(es=>es.forEach(e=>{const s=e.target;
+    if(e.intersectionRatio<.6){s.querySelector("iframe")?.remove();s.querySelector(".tap").hidden=false;return}
+    if(s.querySelector("iframe"))return;
+    if(+s.dataset.i>=i+n-3)more();
+    const v=items[s.dataset.i],f=frame(v,`&autoplay=1&mute=1&loop=1&playlist=${v.id}`),tap=s.querySelector(".tap");
+    s.prepend(f);player=null;let on=false;
+    watch(f,v,{ready:p=>{if(!f.isConnected)return;player=p;sound&&p.unMute();p.playVideo()},play:()=>on=true,end:p=>p?.playVideo()});
+    tap.onclick=()=>player&&(player.getPlayerState()==1?player.pauseVideo():player.playVideo());
+    // if autoplay is blocked, uncover YouTube's own play button
+    setTimeout(()=>{if(!on&&f.isConnected)tap.hidden=true},3000)
+  }),{root:S,threshold:[0,.6]});
+  function more(){items.slice(i+n,i+n+10).forEach(()=>{const v=items[i+n],s=el("section",{className:"s"},el("div",{className:"tap"}),el("p",{textContent:name(v)+": "+v.t}));s.dataset.i=i+n;s.style.backgroundImage=`url(${thumb(v)})`;S.append(s);io.observe(s);n++})}
+  S.replaceChildren(el("button",{className:"top",textContent:"חזרה",onclick:()=>{io.disconnect();S.hidden=true;S.replaceChildren()}}),snd);more();S.scrollTop=0
+}
+function card(v,all,i){return el("div",{className:"v",onclick:()=>all?openShorts(all,i):play(v)},el("img",{src:thumb(v),loading:"lazy",alt:""}),el("div",{textContent:v.t}),el("small",{textContent:name(v)}))}
+function render(){
+  const M=$("#main");
+  $("nav").replaceChildren(...[["v","סרטונים"],["s","שורטס"],["q","חיפוש"],["c","ערוצים"]].map(([k,t])=>el("button",{textContent:t,className:tab==k?"on":"",onclick:()=>{tab=k;shown=30;render();scrollTo(0,0)}})));
+  if(tab=="c"){
+    const inp=el("input",{placeholder:"קישור לערוץ, @שם או קישור לסרטון",dir:"auto"});
+    const k=el("input",{placeholder:"מפתח YouTube API",value:key,dir:"ltr",type:"password"});
+    M.replaceChildren(k,el("button",{textContent:"שמור מפתח",onclick:()=>{key=k.value.trim();keep("key",key);sync()}}),inp,
+      el("button",{className:"go",textContent:"הוסף ערוץ",onclick:async()=>{if(!key)return alert("קודם שומרים מפתח");try{await add(inp.value);render();sync()}catch(e){alert(e.message)}}}),
+      ...channels.map(c=>el("div",{className:"row"},c.name,el("button",{textContent:"הסר",onclick:()=>{if(!confirm("להסיר את "+c.name+"?"))return;channels=channels.filter(x=>x!=c);if(filter==c.id)filter="";keep("channels",channels);render()}}))));return}
+  const sel=el("select",{onchange:()=>{filter=sel.value;shown=30;render()}},el("option",{value:"",textContent:"כל הערוצים"}),...channels.map(c=>el("option",{value:c.id,textContent:c.name})));sel.value=filter;
+  const out=el("div");
+  const fill=()=>{
+    const all=list(tab=="s"?["UUSH"]:tab=="v"?["UULF","UULV"]:["UULF","UULV","UUSH"]).filter(v=>tab!="q"||(q&&v.t.toLowerCase().includes(q.toLowerCase())));
+    out.replaceChildren(...all.slice(0,shown).map((v,i)=>card(v,data[v.c+"UUSH"]?.some(x=>x.id==v.id)?(tab=="s"?all:[v]):null,tab=="s"?i:0)),
+      all.length>shown?el("button",{textContent:"עוד",onclick:()=>{shown+=30;fill()}}):"")};
+  const inp=el("input",{placeholder:"חיפוש בכותרות בערוצים שלי",value:q,oninput:()=>{q=inp.value;shown=30;fill()}});
+  M.replaceChildren(sel,tab=="q"?inp:"",out);fill()
+}
+(async()=>{
+  document.head.append(el("script",{src:"https://www.youtube.com/iframe_api"}));
+  db=await openDB();
+  for(const c of channels)for(const k of ["UULF","UUSH","UULV"])data[c.id+k]=await idb("readonly",s=>s.get(c.id+k));
+  if(!key)tab="c";render();sync()
+})();
+</script></body></html>
