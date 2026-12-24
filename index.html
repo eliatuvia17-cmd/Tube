@@ -46,6 +46,15 @@ nav .on{color:var(--fg)}nav svg{width:24px;height:24px;fill:none;stroke:currentC
 #player.mini #pbar button{color:var(--fg)}#player.mini #pbar .x{display:block}#player.mini .min{display:none}
 #player.mini #rest{padding:8px;font-size:13px;overflow:hidden}#player.mini #rest>*:not(.now){display:none}#player.mini h3{margin:0}
 #gear{top:calc(8px + env(safe-area-inset-top));bottom:auto;left:8px;right:auto;font-size:24px}
+#player.mini .box{overflow:hidden;aspect-ratio:auto;display:block}
+#player.mini .box iframe{position:absolute;top:0;left:0;width:320px;height:180px;transform:scale(.4);transform-origin:0 0}
+:root{--bg:#fff;--card:#f0f2f5}@media(prefers-color-scheme:dark){:root{--bg:#0f0f0f;--card:#222}}
+nav{background:var(--bg);border-top:1px solid var(--card)}nav .on svg{fill:currentColor;fill-rule:evenodd;stroke-width:1.5}
+header{display:flex;align-items:center;gap:8px;padding:10px 0;font-size:20px;font-weight:800;letter-spacing:-.5px}header img{width:28px;height:28px;border-radius:7px}
+.search{background:var(--card)}.go{border-radius:20px}
+.th{position:relative}.seen{position:absolute;bottom:6px;left:6px;background:#000c;color:#fff;font-size:12px;border-radius:4px;padding:2px 6px}
+.info>div{flex:1}.info .mark{background:none;padding:0 4px;align-self:start}.mark svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8}.mark.on svg{fill:var(--ac);stroke:var(--ac)}
+.ch{display:flex;align-items:center;gap:14px;padding:9px 0;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.ch img.av{width:52px;height:52px}.ch span{flex:1}
 </style></head><body>
 <p id="status"></p><main id="main"></main>
 <div id="player" hidden></div><div id="shorts" hidden></div>
@@ -105,7 +114,14 @@ function list(kinds){return channels.filter(c=>!filter||c.id==filter).flatMap(c=
 const thumb=v=>`https://i.ytimg.com/vi/${v.id}/hqdefault.jpg`;
 const name=v=>channels.find(c=>c.id==v.c)?.name||"";
 
-const ICON={home:"M3 11 12 3l9 8v10h-6v-6H9v6H3z",shorts:"M7 3h10v18H7zM10 9l5 3-5 3z",subs:"M5 4h14M4 8h16M3 11h18v10H3zM10 13l5 3-5 3z"};
+let saved=store("saved",[]),seen=new Set(store("seen",[])),manage=false;
+const see=v=>{if(v&&!seen.has(v.id)){seen.add(v.id);keep("seen",[...seen])}};
+const isSaved=v=>saved.some(x=>x.id==v.id);
+const toggleSave=v=>{saved=isSaved(v)?saved.filter(x=>x.id!=v.id):[v,...saved];keep("saved",saved)};
+function onHold(e,fn){let t,x,y;e.addEventListener("pointerdown",v=>{x=v.clientX;y=v.clientY;t=setTimeout(fn,700)});
+  e.addEventListener("pointermove",v=>{if(Math.hypot(v.clientX-x,v.clientY-y)>10)clearTimeout(t)});
+  for(const n of ["pointerup","pointercancel"])e.addEventListener(n,()=>clearTimeout(t))}
+const ICON={saved:"M6 3h12v18l-6-4-6 4z",home:"M3 11 12 3l9 8v10h-6v-6H9v6H3z",shorts:"M7 3h10v18H7zM10 9l5 3-5 3z",subs:"M5 4h14M4 8h16M3 11h18v10H3zM10 13l5 3-5 3z"};
 function frame(v,extra){
   const f=el("iframe",{allow:"autoplay; encrypted-media; fullscreen",referrerPolicy:"strict-origin-when-cross-origin"});
   f.setAttribute("sandbox","allow-scripts allow-same-origin allow-presentation");
@@ -133,7 +149,7 @@ function play(v){
   let y;bar.ontouchstart=e=>y=e.touches[0].clientY;bar.ontouchend=e=>{if(e.changedTouches[0].clientY-y>50)mini(true)};
   whenYT(()=>{const p=VP=new YT.Player(f,{events:{onApiChange:()=>noCaptions(p),onStateChange:e=>{
     const id=p.getVideoData().video_id;if(id&&id!=cur.id)return p.loadVideoById(cur.id);
-    if(e.data==1){noCaptions(p);$("#player .end")?.remove()}
+    if(e.data==1){see(cur);noCaptions(p);$("#player .end")?.remove()}
     if(e.data==0)box.append(el("button",{className:"end",textContent:"נגן שוב",onclick:()=>{p.seekTo(0);p.playVideo()}}))}}})})
 }
 // one Shorts player for the whole session, so sound stays allowed after it first starts
@@ -148,6 +164,7 @@ function load(n){
   SP.loadVideoById(items[n].id);SP.unMute();
   if(items[n+1])new Image().src=thumb(items[n+1]);
 }
+const fresh=()=>list(["UUSH"]).sort((a,b)=>seen.has(a.id)-seen.has(b.id));
 function openAt(all,i){closeVideo();items=all;pos=i;tab="s";render();load(i)}
 function openChannel(id){filter=id;tab="v";shown=30;q="";render();scrollTo(0,0)}
 function settings(){
@@ -156,12 +173,12 @@ function settings(){
   $("#shorts").append(el("div",{id:"sheet"},
     b(cc?"כיבוי כתוביות":"הפעלת כתוביות",()=>{cc=!cc;cc?SP.loadModule("captions"):SP.unloadModule("captions")}),
     ...[0.5,1,1.25,1.5,2].map(r=>b("מהירות "+r+(r==base?" ✓":""),()=>{base=r;SP.setPlaybackRate(r);mark()})),
-    b("לערוץ",()=>openChannel(items[pos].c)),b("סגור",()=>{})));
+    b(isSaved(items[pos])?"הסרה מהשמורים":"שמירה",()=>toggleSave(items[pos])),b("לערוץ",()=>openChannel(items[pos].c)),b("סגור",()=>{})));
 }
 function showShorts(){
   const S=$("#shorts");S.hidden=false;S.classList.remove("off");
   if(S.firstChild){if(ready)SP.playVideo();return}
-  if(!items.length)items=list(["UUSH"]);if(!items.length){S.hidden=true;return}
+  if(!items.length)items=fresh();if(!items.length){S.hidden=true;return}
   if(!items[pos])pos=0;const f=frame(items[pos],"&autoplay=1&controls=0&fs=0&disablekb=1&iv_load_policy=3");
   cover=el("div",{id:"cover",hidden:true});badge=el("div",{id:"badge"});poster=el("div",{id:"poster",hidden:true});
   S.append(el("div",{id:"stage"},f,poster,cover,badge),el("button",{id:"gear",textContent:"⋮",ariaLabel:"עוד",onclick:settings}));gestures(cover);
@@ -171,7 +188,7 @@ function showShorts(){
       if(tab!="s"){if(e.data==1)SP.pauseVideo();return}
       const id=SP.getVideoData().video_id;if(id&&id!=items[pos].id)return load(pos);
       // the cover goes on only after playback started, so iOS can get its first tap
-      if(e.data==1){cover.hidden=false;poster.hidden=true;SP.setPlaybackRate(base);mark();noCaptions(SP)}if(e.data==0){SP.seekTo(0);SP.playVideo()}},
+      if(e.data==1){see(items[pos]);cover.hidden=false;poster.hidden=true;SP.setPlaybackRate(base);mark();noCaptions(SP)}if(e.data==0){SP.seekTo(0);SP.playVideo()}},
     onApiChange:()=>noCaptions(SP),
     onError:()=>{poster.hidden=true;load(pos+1)}}}));
 }
@@ -194,19 +211,26 @@ function gestures(c){
 document.addEventListener("gesturestart",e=>e.preventDefault());
 const avatar=id=>el("img",{className:"av",alt:"",src:channels.find(c=>c.id==id)?.img||""});
 function card(v,open){
-  return el("div",{className:"v",onclick:()=>typeof open=="function"?open():play(v)},el("img",{className:"t",src:thumb(v),loading:"lazy",alt:""}),
-    el("div",{className:"info"},avatar(v.c),el("div",{},el("div",{textContent:v.t}),el("small",{textContent:name(v)+", "+new Date(v.d).toLocaleDateString("he-IL")}))))
+  const m=el("button",{className:"mark"+(isSaved(v)?" on":""),ariaLabel:"שמירה",onclick:e=>{e.stopPropagation();toggleSave(v);m.classList.toggle("on");if(tab=="m")render()}},icon("saved"));
+  return el("div",{className:"v",onclick:()=>typeof open=="function"?open():play(v)},
+    el("div",{className:"th"},el("img",{className:"t",src:thumb(v),loading:"lazy",alt:""}),seen.has(v.id)?el("span",{className:"seen",textContent:"נצפה"}):""),
+    el("div",{className:"info"},avatar(v.c),el("div",{},el("div",{textContent:v.t}),el("small",{textContent:name(v)+", "+new Date(v.d).toLocaleDateString("he-IL")})),m))
 }
+const title=t=>el("header",{},el("img",{src:"icon.png",alt:""}),t);
 function icon(k){const s=document.createElementNS("http://www.w3.org/2000/svg","svg");s.setAttribute("viewBox","0 0 24 24");s.innerHTML=`<path d="${ICON[k]}"/>`;return s}
 function render(){
   const M=$("#main");
-  $("nav").replaceChildren(...[["v","דף הבית","home"],["s","Shorts","shorts"],["c","ערוצים","subs"]].map(([k,t,i])=>el("button",{className:tab==k?"on":"",onclick:()=>{tab=k;shown=30;filter="";if(k=="s")closeVideo();else if(!$("#player").hidden)mini(true);if(k=="s"){const all=list(["UUSH"]);if(!SP||items.length!=all.length){const id=items[pos]?.id;items=all;pos=Math.max(0,all.findIndex(v=>v.id==id))}}render();scrollTo(0,0)}},icon(i),t)));
+  $("nav").replaceChildren(...[["v","דף הבית","home"],["s","Shorts","shorts"],["c","ערוצים","subs"],["m","שמורים","saved"]].map(([k,t,i])=>el("button",{className:tab==k?"on":"",onclick:()=>{tab=k;manage=false;shown=30;filter="";if(k=="s")closeVideo();else if(!$("#player").hidden)mini(true);if(k=="s"){const all=fresh();if(!SP||items.length!=all.length){const id=items[pos]?.id;items=all;pos=Math.max(0,all.findIndex(v=>v.id==id))}}render();scrollTo(0,0)}},icon(i),t)));
   if(tab=="s"){M.replaceChildren();showShorts();return}
   $("#shorts").classList.add("off");if(ready)SP.pauseVideo();
+  if(tab=="m"){M.replaceChildren(title("שמורים"),...(saved.length?saved.map(v=>card(v)):[el("p",{textContent:"לוחצים על סימן השמירה ליד סרטון, והוא יופיע כאן."})]));return}
+  if(tab=="c"&&!manage&&key){
+    const box=el("div",{style:"min-height:70vh"},title("הערוצים שלי"),...channels.map(c=>el("div",{className:"ch",onclick:()=>{if(!manage)openChannel(c.id)}},avatar(c.id),el("span",{textContent:c.name}),"‹")));
+    onHold(box,()=>{manage=true;render()});M.replaceChildren(box);return}
   if(tab=="c"){
     const inp=el("input",{placeholder:"קישור לערוץ, @שם או קישור לסרטון",dir:"auto"});
     const k=el("input",{placeholder:"מפתח YouTube API",value:key,dir:"ltr",type:"password"});
-    M.replaceChildren(k,el("button",{textContent:"שמור מפתח",onclick:()=>{key=k.value.trim();keep("key",key);sync()}}),inp,
+    M.replaceChildren(el("button",{textContent:"סיום",onclick:()=>{manage=false;render()}}),k,el("button",{textContent:"שמור מפתח",onclick:()=>{key=k.value.trim();keep("key",key);sync()}}),inp,
       el("button",{className:"go",textContent:"הוסף ערוץ",onclick:async()=>{if(!key)return alert("קודם שומרים מפתח");try{await add(inp.value);render();sync()}catch(e){alert(e.message)}}}),
       ...channels.map(c=>el("div",{className:"row"},avatar(c.id),el("span",{style:"flex:1",textContent:c.name,onclick:()=>openChannel(c.id)}),el("button",{textContent:"הסר",onclick:()=>{if(!confirm("להסיר את "+c.name+"?"))return;channels=channels.filter(x=>x!=c);keep("channels",channels);$("#shorts").replaceChildren();ready=false;SP=null;items=[];pos=0;render()}}))));return}
   const out=el("div");
@@ -218,7 +242,7 @@ function render(){
   const inp=el("input",{className:"search",type:"search",placeholder:"חיפוש בערוצים שלי",value:q,oninput:()=>{q=inp.value;shown=30;fill()}});
   const head=filter?el("div",{},el("div",{className:"row"},avatar(filter),el("h3",{style:"flex:1",textContent:name({c:filter})}),el("button",{textContent:"‹",ariaLabel:"חזרה",onclick:()=>openChannel("")})),
     ...[["v","סרטונים"],["s","Shorts"]].map(([k,t])=>el("button",{className:kind==k?"go":"",textContent:t,onclick:()=>{kind=k;shown=30;render()}}))):"";
-  M.replaceChildren(head,inp,out);fill()
+  M.replaceChildren(filter?"":title("הערוצים שלי"),head,inp,out);fill()
 }
 async function avatars(){
   const m=channels.filter(c=>!c.img).slice(0,50);if(!m.length||!key)return;
