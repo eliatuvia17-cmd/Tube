@@ -68,6 +68,7 @@ img.av[src=""]{visibility:hidden}
 #ssave{top:calc(8px + env(safe-area-inset-top));bottom:auto;left:60px;right:auto;width:44px;height:44px;padding:10px}
 #prog{position:absolute;bottom:0;left:0;right:0;height:18px;direction:ltr;touch-action:none;display:flex;align-items:flex-end;background:none}
 #prog:before{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:#fff4}#prog i{position:relative;height:3px;width:0;background:#f00}
+.dur{position:absolute;bottom:6px;left:6px;background:#000c;color:#fff;font-size:12px;font-weight:700;border-radius:4px;padding:2px 6px;direction:ltr}.dur:empty{display:none}.seen{left:auto;right:6px}
 </style></head><body>
 <p id="status"></p><main id="main"></main>
 <div id="player" hidden></div><div id="shorts" hidden></div>
@@ -237,11 +238,27 @@ function gestures(c){
 }
 document.addEventListener("gesturestart",e=>e.preventDefault());
 const avatar=id=>el("img",{className:"av",alt:"",src:channels.find(c=>c.id==id)?.img||""});
+const durs=store("durs",{}),want=new Set();let durTimer;
+const clock=iso=>{const [d=0,h=0,m=0,x=0]=(iso.match(/P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?/)||[]).slice(1).map(n=>+n||0);
+  const H=d*24+h,p=n=>String(n).padStart(2,"0");return H||m||x?(H?H+":"+p(m):m)+":"+p(x):""};
+function duration(id){
+  if(!(id in durs)){want.add(id);clearTimeout(durTimer);durTimer=setTimeout(loadDurations,100)}
+  const e=el("span",{className:"dur",textContent:durs[id]||""});e.dataset.id=id;return e
+}
+async function loadDurations(){
+  while(want.size&&key){const ids=[...want].slice(0,50);ids.forEach(i=>want.delete(i));
+    try{for(const i of (await api("videos",{part:"contentDetails",id:ids.join()})).items){durs[i.id]=clock(i.contentDetails.duration);
+      document.querySelectorAll(`.dur[data-id="${i.id}"]`).forEach(e=>e.textContent=durs[i.id])}keep("durs",durs)}catch{return}}
+}
+const rtf=new Intl.RelativeTimeFormat("he",{numeric:"always"});
+function ago(d){const sec=Math.max(0,(Date.now()-new Date(d))/1000);
+  for(const [u,n] of [["year",31536000],["month",2592000],["week",604800],["day",86400],["hour",3600]])if(sec>=n)return rtf.format(-Math.floor(sec/n),u);
+  return rtf.format(-Math.max(1,Math.floor(sec/60)),"minute")}
 function card(v,open){
   const m=el("button",{className:"mark"+(isSaved(v)?" on":""),ariaLabel:"שמירה",onclick:e=>{e.stopPropagation();toggleSave(v);m.classList.toggle("on");if(tab=="m")render()}},icon("saved"));
   return el("div",{className:"v",onclick:()=>typeof open=="function"?open():play(v)},
-    el("div",{className:"th"},el("img",{className:"t",src:thumb(v),loading:"lazy",alt:""}),seen.has(v.id)?el("span",{className:"seen",textContent:"נצפה"}):""),
-    el("div",{className:"info"},avatar(v.c),el("div",{},el("div",{textContent:v.t}),el("small",{textContent:name(v)+", "+new Date(v.d).toLocaleDateString("he-IL")})),m))
+    el("div",{className:"th"},el("img",{className:"t",src:thumb(v),loading:"lazy",alt:""}),duration(v.id),seen.has(v.id)?el("span",{className:"seen",textContent:"נצפה"}):""),
+    el("div",{className:"info"},avatar(v.c),el("div",{},el("div",{textContent:v.t}),el("small",{textContent:name(v)+" · "+ago(v.d)})),m))
 }
 const title=t=>el("header",{},el("img",{src:"icon.png",alt:""}),t);
 function icon(k){const s=document.createElementNS("http://www.w3.org/2000/svg","svg");s.setAttribute("viewBox","0 0 24 24");s.innerHTML=`<path d="${ICON[k]}"/>`;return s}
