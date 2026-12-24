@@ -69,6 +69,15 @@ img.av[src=""]{visibility:hidden}
 #prog{position:absolute;bottom:0;left:0;right:0;height:18px;direction:ltr;touch-action:none;display:flex;align-items:flex-end;background:none}
 #prog:before{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:#fff4}#prog i{position:relative;height:3px;width:0;background:#f00}
 .dur{position:absolute;bottom:6px;left:6px;background:#000c;color:#fff;font-size:12px;font-weight:700;border-radius:4px;padding:2px 6px;direction:ltr}.dur:empty{display:none}.seen{left:auto;right:6px}
+html.lock,html.lock body{overflow:hidden}::-webkit-scrollbar{display:none}#rest{overscroll-behavior:contain;scrollbar-width:none}
+#player.mini .grow{touch-action:none}.mc,.unland{display:none}
+#player.mini .mc{display:flex;position:absolute;bottom:0;left:0;right:0;z-index:3;justify-content:space-around;direction:ltr}
+#player.mini .mc button{background:#0009;color:#fff;padding:4px 14px;font-size:15px}
+#player.land #pbar,#player.land #rest{display:none}
+#player.land{overflow:hidden;background:#000;z-index:9}
+#player.land .box{position:fixed;top:50%;left:50%;width:100vh;width:100dvh;height:100vw;height:100dvw;aspect-ratio:auto;transform:translate(-50%,-50%) rotate(90deg)}
+#player.land .unland{display:block;position:absolute;top:8px;left:env(safe-area-inset-top);background:#0009;color:#fff;z-index:3}
+@media(orientation:landscape){#player.land .box{width:100vw;height:100vh;height:100dvh;transform:translate(-50%,-50%)}}
 </style></head><body>
 <p id="status"></p><main id="main"></main>
 <div id="player" hidden></div><div id="shorts" hidden></div>
@@ -144,11 +153,22 @@ function frame(v,extra){
 const whenYT=fn=>window.YT?.Player?fn():setTimeout(whenYT,200,fn);
 let VP,cur,cc=false;
 const noCaptions=p=>{if(!cc)try{p.unloadModule("captions")}catch{}};
-function closeVideo(){const P=$("#player");P.hidden=true;P.className="";P.replaceChildren();VP=null}
-function mini(on){$("#player").className=on?"mini":""}
+function closeVideo(){const P=$("#player");P.hidden=true;P.className="";P.removeAttribute("style");document.documentElement.classList.remove("lock");P.replaceChildren();VP=null}
+let miniPos=store("miniPos",null);
+function place(P,x,y){const cl=(v,max)=>Math.min(Math.max(v,0),max);
+  Object.assign(P.style,{left:cl(x,innerWidth-200)+"px",top:cl(y,innerHeight-180)+"px",right:"auto",bottom:"auto"})}
+function mini(on){const P=$("#player");P.className=on?"mini":"";document.documentElement.classList.toggle("lock",!on);
+  P.removeAttribute("style");if(on&&miniPos)place(P,...miniPos)}
+function dragMini(g){
+  let x,y,left,top,moved;const P=$("#player");
+  g.onpointerdown=e=>{const r=P.getBoundingClientRect();x=e.clientX;y=e.clientY;left=r.left;top=r.top;moved=false;g.setPointerCapture(e.pointerId)};
+  g.onpointermove=e=>{if(!g.hasPointerCapture(e.pointerId))return;const dx=e.clientX-x,dy=e.clientY-y;if(Math.hypot(dx,dy)>8)moved=true;if(moved)place(P,left+dx,top+dy)};
+  g.onpointerup=()=>{if(!moved)return mini(false);const r=P.getBoundingClientRect();miniPos=[r.left,r.top];keep("miniPos",miniPos)};
+}
 function info(){
   const all=list(["UULF","UULV"]).filter(v=>v.id!=cur.id),
-    more=[...all.filter(v=>v.c==cur.c),...all.filter(v=>v.c!=cur.c)].slice(0,40);
+    same=all.filter(v=>v.c==cur.c).slice(0,20),other=mix(all.filter(v=>v.c!=cur.c)).slice(0,20),more=[];
+  for(let i=0;i<20;i++)more.push(...[same[i],other[i]].filter(Boolean));
   $("#rest").replaceChildren(el("div",{className:"now",onclick:()=>mini(false)},el("h3",{textContent:cur.t}),el("small",{textContent:name(cur)})),
     el("div",{className:"row"},avatar(cur.c),el("button",{style:"flex:1;text-align:start",textContent:name(cur),onclick:e=>{e.stopPropagation();mini(true);openChannel(cur.c)}})),
     ...more.map(v=>card(v)));
@@ -159,11 +179,16 @@ function play(v){
   if(VP?.loadVideoById){$("#player .end")?.remove();VP.loadVideoById(v.id);info();return}
   const f=frame(v,"&autoplay=1"),box=el("div",{className:"box"},f),bar=el("div",{id:"pbar"},
     el("button",{className:"min",textContent:"⌄",ariaLabel:"הקטן",onclick:()=>mini(true)}),el("button",{className:"x",textContent:"✕",ariaLabel:"סגור",onclick:closeVideo}));
-  box.append(el("div",{className:"grow",onclick:()=>mini(false)}));P.replaceChildren(bar,box,el("div",{id:"rest"}));info();
+  box.append(el("div",{className:"grow"}));const pp=el("button",{textContent:"⏸",ariaLabel:"ניגון או עצירה",onclick:()=>VP?.getPlayerState?.()==1?VP.pauseVideo():VP?.playVideo?.()});
+  const skip=(t,n,l)=>el("button",{textContent:t,ariaLabel:l,onclick:()=>VP?.seekTo?.(VP.getCurrentTime()+n,true)});
+  bar.insertBefore(el("button",{className:"min",textContent:"⛶",ariaLabel:"מסך מלא לרוחב",onclick:()=>{P.className="land"}}),bar.lastChild);
+  box.append(el("div",{className:"mc"},skip("⏪",-10,"10 שניות אחורה"),pp,skip("⏩",10,"10 שניות קדימה")),el("button",{className:"unland",textContent:"✕",ariaLabel:"יציאה ממסך מלא",onclick:()=>mini(false)}));
+  P.replaceChildren(bar,box,el("div",{id:"rest"}));info();dragMini(box.querySelector(".grow"));
+  const rest=$("#rest");let ry;rest.ontouchstart=e=>ry=rest.scrollTop==0&&e.target.closest(".now")?e.touches[0].clientY:null;rest.ontouchend=e=>{if(ry!=null&&e.changedTouches[0].clientY-ry>50)mini(true)};
   let y;bar.ontouchstart=e=>y=e.touches[0].clientY;bar.ontouchend=e=>{if(e.changedTouches[0].clientY-y>50)mini(true)};
   whenYT(()=>{const p=VP=new YT.Player(f,{events:{onApiChange:()=>noCaptions(p),onStateChange:e=>{
     const id=p.getVideoData().video_id;if(id&&id!=cur.id)return p.loadVideoById(cur.id);
-    if(e.data==1){see(cur);noCaptions(p);$("#player .end")?.remove()}
+    pp.textContent=e.data==1?"⏸":"▶";if(e.data==1){see(cur);noCaptions(p);$("#player .end")?.remove()}
     if(e.data==0)box.append(el("button",{className:"end",textContent:"נגן שוב",onclick:()=>{p.seekTo(0);p.playVideo()}}))}}})})
 }
 // one Shorts player for the whole session, so sound stays allowed after it first starts
