@@ -76,7 +76,7 @@ html.lock,html.lock body{overflow:hidden}::-webkit-scrollbar{display:none}#rest{
 #player.land #pbar,#player.land #rest{display:none}
 #player.land{overflow:hidden;background:#000;z-index:9}
 #player.land .box{position:fixed;top:50%;left:50%;width:100vh;width:100dvh;height:100vw;height:100dvw;aspect-ratio:auto;transform:translate(-50%,-50%) rotate(90deg)}
-#player.land .unland{display:block;position:absolute;top:8px;left:env(safe-area-inset-top);background:#0009;color:#fff;z-index:3}
+#player.land .unland{display:block}#player.land #ctl{padding:2px env(safe-area-inset-bottom) 2px env(safe-area-inset-top)}
 @media(orientation:landscape){#player.land .box{width:100vw;height:100vh;height:100dvh;transform:translate(-50%,-50%)}}
 #player.mini .mc{top:8px;left:8px;right:auto;bottom:auto}
 #player.mini .mc button,#player.mini #pbar .x{width:36px;height:36px;border-radius:50%;padding:0;background:#0008;color:#fff;font-size:17px}
@@ -185,28 +185,30 @@ function info(){
     ...more.map(v=>card(v)));
   $("#rest").scrollTop=0
 }
+const glyph=d=>`<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" style="display:block;margin:auto"><path d="${d}"/></svg>`;
+const PLAY=glyph("M8 5v14l11-7z"),PAUSE=glyph("M6 5h4v14H6zM14 5h4v14h-4z");
 function play(v){
   const P=$("#player");cur=v;P.hidden=false;mini(false);if(ready)SP.pauseVideo();
   if(VP?.loadVideoById){$("#player .end")?.remove();VP.loadVideoById(v.id);info();return}
   const f=frame(v,"&autoplay=1&controls=0&fs=0&iv_load_policy=3"),box=el("div",{className:"box"},f),bar=el("div",{id:"pbar"},
     el("button",{className:"min",textContent:"⌄",ariaLabel:"הקטן",onclick:()=>mini(true)}),el("button",{className:"x",textContent:"✕",ariaLabel:"סגור",onclick:closeVideo}));
-  box.append(el("div",{className:"grow"}));const pp=el("button",{textContent:"⏸",ariaLabel:"ניגון או עצירה",onclick:()=>VP?.getPlayerState?.()==1?VP.pauseVideo():VP?.playVideo?.()});
+  box.append(el("div",{className:"grow"}));const pp=el("button",{innerHTML:PAUSE,ariaLabel:"ניגון או עצירה",onclick:()=>VP?.getPlayerState?.()==1?VP.pauseVideo():VP?.playVideo?.()});
   
   box.append(el("div",{className:"mc"},pp));
   bar.insertBefore(el("button",{className:"min",textContent:"⤢",style:"font-size:26px",ariaLabel:"מסך מלא",onclick:()=>{P.className="land"}}),bar.lastChild);
   const seek=el("input",{type:"range",min:0,max:1000,value:0,ariaLabel:"מיקום בסרטון"}),time=el("small"),
     fmt=t=>{const h=t/3600|0,m=(t/60|0)%60;return(h?h+":"+String(m).padStart(2,"0"):m)+":"+String(t%60|0).padStart(2,"0")},
-    pb=el("button",{textContent:"⏯",ariaLabel:"ניגון או עצירה",onclick:()=>VP?.getPlayerState?.()==1?VP.pauseVideo():VP?.playVideo?.()}),
+    pb=el("button",{innerHTML:PAUSE,ariaLabel:"ניגון או עצירה",onclick:()=>VP?.getPlayerState?.()==1?VP.pauseVideo():VP?.playVideo?.()}),
     sp=el("button",{textContent:"1×",ariaLabel:"מהירות",onclick:()=>{const R=[1,1.25,1.5,2,0.75],n=R[(R.indexOf(VP?.getPlaybackRate?.())+1)%R.length];VP?.setPlaybackRate?.(n);sp.textContent=n+"×"}});
   let held=false;seek.oninput=()=>{held=true};seek.onchange=()=>{held=false;VP?.seekTo?.(seek.value/1000*VP.getDuration(),true)};
-  box.append(el("div",{id:"ctl"},pb,seek,time,sp));
+  box.append(el("div",{id:"ctl"},pb,seek,time,sp,el("button",{className:"unland",innerHTML:glyph("M5 16h3v3h2v-5H5zM8 8H5v2h5V5H8zM14 19h2v-3h3v-2h-5zM16 8V5h-2v5h5V8z"),ariaLabel:"יציאה ממסך מלא",onclick:()=>mini(false)})));
   clearInterval(play.t);play.t=setInterval(()=>{const d=VP?.getDuration?.();if(!d)return;const c=VP.getCurrentTime();if(!held)seek.value=c/d*1000;time.textContent=fmt(c)+" / "+fmt(d);sp.textContent=VP.getPlaybackRate()+"×"},500);
   P.replaceChildren(bar,box,el("div",{id:"rest"}));info();dragMini(box.querySelector(".grow"));
   const rest=$("#rest");let ry;rest.ontouchstart=e=>ry=rest.scrollTop==0&&e.target.closest(".now")?e.touches[0].clientY:null;rest.ontouchend=e=>{if(ry!=null&&e.changedTouches[0].clientY-ry>50)mini(true)};
   let y;bar.ontouchstart=e=>y=e.touches[0].clientY;bar.ontouchend=e=>{if(e.changedTouches[0].clientY-y>50)mini(true)};
   whenYT(()=>{const p=VP=new YT.Player(f,{events:{onApiChange:()=>noCaptions(p),onStateChange:e=>{
     const id=p.getVideoData().video_id;if(id&&id!=cur.id)return p.loadVideoById(cur.id);
-    pp.textContent=e.data==1?"⏸":"▶";if(e.data==1){see(cur);noCaptions(p);$("#player .end")?.remove()}
+    for(const b of [pp,pb])b.innerHTML=e.data==1?PAUSE:PLAY;if(e.data==1){see(cur);noCaptions(p);$("#player .end")?.remove()}
     if(e.data==0)box.append(el("button",{className:"end",textContent:"נגן שוב",onclick:()=>{p.seekTo(0);p.playVideo()}}))}}})})
 }
 // one Shorts player for the whole session, so sound stays allowed after it first starts
