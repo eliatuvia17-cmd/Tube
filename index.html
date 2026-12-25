@@ -1,8 +1,8 @@
 <!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="DatiTube">
-<link rel="apple-touch-icon" href="icon.png"><title>DatiTube</title><link rel="preconnect" href="https://www.youtube.com"><link rel="preconnect" href="https://i.ytimg.com"><link rel="preload" as="script" href="https://www.youtube.com/iframe_api"><style>
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="הערוצים שלי">
+<link rel="apple-touch-icon" href="icon.png"><title>הערוצים שלי</title><style>
 :root{--bg:#f3f6f8;--fg:#14232e;--card:#fff;--ac:#1d5c7a;color-scheme:light dark}
 @media(prefers-color-scheme:dark){:root{--bg:#0f1a21;--fg:#e8eef2;--card:#192830;--ac:#7cc0dd}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px -apple-system,sans-serif;padding:env(safe-area-inset-top) 12px calc(80px + env(safe-area-inset-bottom))}
@@ -89,26 +89,7 @@ html.lock,html.lock body{overflow:hidden}::-webkit-scrollbar{display:none}#rest{
 #player.mini #ctl{display:none}
 #player.land .box{display:flex;flex-direction:column}#player.land .box iframe{flex:1;min-height:0;aspect-ratio:auto}
 @media(orientation:landscape){#player:not(.mini) .box{display:flex;flex-direction:column}#player:not(.mini) .box iframe{flex:1;min-height:0;aspect-ratio:auto}}
-#splash{position:fixed;inset:0;z-index:20;background:radial-gradient(circle at 50% 45%,#2a78e0,#12479c);display:grid;place-content:center;justify-items:center;gap:18px;animation:bye .35s 1.85s cubic-bezier(.45,0,.55,1) forwards}
-.logo{position:relative;width:180px;height:180px}.logo svg,.logo i{position:absolute;inset:0;width:100%;height:100%;will-change:transform,opacity}
-.ring{transform-origin:50% 57%;animation:pop .4s cubic-bezier(.22,1.3,.36,1) both,squash .3s .42s ease-out}
-.kip{transform-origin:50% 35%;animation:drop .5s .08s both}
-.logo i{inset:auto;left:42px;top:55px;width:96px;height:96px;border:3px solid #fff;border-radius:50%;opacity:0;animation:wave .6s .42s cubic-bezier(.2,.7,.3,1)}
-#splash b{color:#fff;font:800 24px -apple-system,sans-serif;animation:rise .4s .4s cubic-bezier(.2,.8,.2,1) both}
-@keyframes pop{from{transform:scale(.3) rotate(-90deg);opacity:0}}
-@keyframes drop{0%{transform:translateY(-90px) rotate(-25deg);opacity:0;animation-timing-function:cubic-bezier(.5,0,.9,.5)}25%{opacity:1}68%{transform:translateY(2px) scale(1.14,.82);animation-timing-function:ease-out}84%{transform:translateY(-7px) scale(.96,1.05);animation-timing-function:ease-in}100%{transform:none}}
-@keyframes squash{35%{transform:scale(1.08,.92)}70%{transform:scale(.97,1.03)}}
-@keyframes wave{from{transform:scale(.9);opacity:.8}to{transform:scale(2.3);opacity:0}}
-@keyframes rise{from{transform:translateY(16px);opacity:0}}
-@keyframes bye{to{transform:scale(1.25);opacity:0;visibility:hidden}}
-#ssave{left:8px;top:calc(60px + env(safe-area-inset-top))}
-.sw{position:sticky;top:env(safe-area-inset-top);z-index:1}.sw .search{position:static;padding-left:46px}
-.sw button{position:absolute;left:4px;top:50%;transform:translateY(-50%);background:none;padding:8px 12px}
-input[type=search]::-webkit-search-cancel-button{display:none}
-#poster.up{animation:up .2s ease-out}#poster.down{animation:down .2s ease-out}
-@keyframes up{from{transform:translateY(100%)}}@keyframes down{from{transform:translateY(-100%)}}
 </style></head><body>
-<div id="splash" aria-hidden="true"><div class="logo"><i></i><svg class="ring" viewBox="0 0 100 100"><circle cx="50" cy="57" r="27" fill="none" stroke="#fff" stroke-width="5"/><path d="M43 45v24l21-12z" fill="#fff"/></svg><svg class="kip" viewBox="0 0 100 100"><path d="M28 36Q50 6 72 36Q50 29 28 36Z" fill="#0a235a" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg></div><b dir="ltr">DatiTube</b></div>
 <p id="status"></p><main id="main"></main>
 <div id="player" hidden></div><div id="shorts" hidden></div>
 <nav></nav>
@@ -182,7 +163,7 @@ function frame(v,extra){
 }
 const whenYT=fn=>window.YT?.Player?fn():setTimeout(whenYT,200,fn);
 let VP,cur,cc=false;
-const noCaptions=p=>{if(!cc)try{if(p.getOptions().includes("captions"))p.unloadModule("captions")}catch{}};
+const noCaptions=p=>{if(!cc)try{p.unloadModule("captions")}catch{}};
 function closeVideo(){const P=$("#player");P.hidden=true;P.className="";P.removeAttribute("style");document.documentElement.classList.remove("lock");P.replaceChildren();VP=null}
 let miniPos=store("miniPos",null);
 function place(P,x,y){const cl=(v,max)=>Math.min(Math.max(v,0),max);
@@ -240,8 +221,9 @@ const markSave=()=>sbtn?.classList.toggle("on",!!items[pos]&&isSaved(items[pos])
 function mark(fast){badge.textContent=fast?"2×":base!=1?base+"×":""}
 function load(n){
   if(n<0||n>=items.length||!ready)return;pos=n;
+  poster.style.backgroundImage=still(items[n]);poster.hidden=false;
   SP.loadVideoById(items[n].id);SP.unMute();
-  for(const v of [items[n+1],items[n+2],items[n-1]])if(v)new Image().src=thumb(v);
+  if(items[n+1])new Image().src=thumb(items[n+1]);
 }
 let rank=new Map(),order="mix",away=0;
 const r=v=>{if(!rank.has(v.id))rank.set(v.id,Math.random()+(seen.has(v.id)?1:0));return rank.get(v.id)};
@@ -279,9 +261,9 @@ function showShorts(){
       if(tab!="s"){if(e.data==1)SP.pauseVideo();return}
       const id=SP.getVideoData().video_id;if(id&&id!=items[pos].id)return load(pos);
       // the cover goes on only after playback started, so iOS can get its first tap
-      if(e.data==1){markSave();see(items[pos]);cover.hidden=false;if(base!=1)SP.setPlaybackRate(base);mark()}if(e.data==0){SP.seekTo(0);SP.playVideo()}},
+      if(e.data==1){markSave();see(items[pos]);cover.hidden=false;poster.hidden=true;SP.setPlaybackRate(base);mark();noCaptions(SP)}if(e.data==0){SP.seekTo(0);SP.playVideo()}},
     onApiChange:()=>noCaptions(SP),
-    onError:()=>load(pos+1)}}));
+    onError:()=>{poster.hidden=true;load(pos+1)}}}));
 }
 function gestures(c){
   let x,y,hold,fast=false,flipped=false,down=false;
@@ -348,19 +330,17 @@ function render(){
     const all=list(filter&&kind=="s"?["UUSH"]:q?["UULF","UULV","UUSH"]:["UULF","UULV"]).filter(v=>(v.t+" "+name(v)).toLowerCase().includes(s));
     if(!q&&!filter&&order=="mix")mix(all);
     out.replaceChildren(...all.slice(0,shown).map((v,i)=>card(v,filter&&kind=="s"?()=>openAt(all,i):null)),all.length>shown?el("button",{textContent:"עוד",onclick:()=>{shown+=30;fill()}}):"")};
-  const inp=el("input",{className:"search",type:"search",placeholder:"חיפוש בערוצים שלי",value:q,oninput:()=>{q=inp.value;x.hidden=!q;shown=30;fill()}}),
-    x=el("button",{textContent:"✕",ariaLabel:"ניקוי החיפוש",hidden:!q,onclick:()=>{inp.value=q="";x.hidden=true;shown=30;fill();inp.focus()}});
+  const inp=el("input",{className:"search",type:"search",placeholder:"חיפוש בערוצים שלי",value:q,oninput:()=>{q=inp.value;shown=30;fill()}});
   const head=filter?el("div",{},el("div",{className:"row"},avatar(filter),el("h3",{style:"flex:1",textContent:name({c:filter})}),el("button",{textContent:"‹",ariaLabel:"חזרה",onclick:()=>openChannel("")})),
     ...[["v","סרטונים"],["s","Shorts"]].map(([k,t])=>el("button",{className:kind==k?"go":"",textContent:t,onclick:()=>{kind=k;shown=30;render()}}))):"";
   const chips=filter?"":el("div",{className:"chips"},...[["mix","מעורבב"],["new","חדשים"]].map(([k,t])=>el("button",{className:order==k?"go":"",textContent:t,onclick:()=>{order=k;if(k=="mix")rank=new Map();shown=30;render()}})));
-  M.replaceChildren(filter?"":title("DatiTube"),head,el("div",{className:"sw"},inp,x),chips,out);fill()
+  M.replaceChildren(filter?"":title("הערוצים שלי"),head,inp,chips,out);fill()
 }
 async function avatars(){
   const m=channels.filter(c=>!c.img).slice(0,50);if(!m.length||!key)return;
   try{const j=await api("channels",{part:"snippet",maxResults:50,id:m.map(c=>c.id).join()});
     for(const i of j.items||[])m.find(c=>c.id==i.id).img=i.snippet.thumbnails.default.url;keep("channels",channels)}catch{}
 }
-setTimeout(()=>$("#splash")?.remove(),2250);
 (async()=>{
   document.head.append(el("script",{src:"https://www.youtube.com/iframe_api"}));
   db=await openDB();
