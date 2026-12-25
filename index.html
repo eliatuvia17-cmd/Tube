@@ -239,8 +239,7 @@ let sbtn;
 const markSave=()=>sbtn?.classList.toggle("on",!!items[pos]&&isSaved(items[pos]));
 function mark(fast){badge.textContent=fast?"2×":base!=1?base+"×":""}
 function load(n){
-  if(n<0||n>=items.length||!ready)return;const dir=n<pos?"down":"up";pos=n;poster.className="";void poster.offsetWidth;poster.className=dir;
-  poster.style.backgroundImage=still(items[n]);poster.hidden=false;
+  if(n<0||n>=items.length||!ready)return;pos=n;
   SP.loadVideoById(items[n].id);SP.unMute();
   for(const v of [items[n+1],items[n+2],items[n-1]])if(v)new Image().src=thumb(v);
 }
@@ -280,9 +279,9 @@ function showShorts(){
       if(tab!="s"){if(e.data==1)SP.pauseVideo();return}
       const id=SP.getVideoData().video_id;if(id&&id!=items[pos].id)return load(pos);
       // the cover goes on only after playback started, so iOS can get its first tap
-      if(e.data==1){markSave();see(items[pos]);cover.hidden=false;poster.hidden=true;if(SP.getPlaybackRate()!=base)SP.setPlaybackRate(base);mark();noCaptions(SP)}if(e.data==0){SP.seekTo(0);SP.playVideo()}},
+      if(e.data==1){markSave();see(items[pos]);cover.hidden=false;if(base!=1)SP.setPlaybackRate(base);mark()}if(e.data==0){SP.seekTo(0);SP.playVideo()}},
     onApiChange:()=>noCaptions(SP),
-    onError:()=>{poster.hidden=true;load(pos+1)}}}));
+    onError:()=>load(pos+1)}}));
 }
 function gestures(c){
   let x,y,hold,fast=false,flipped=false,down=false;
