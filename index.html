@@ -28,7 +28,7 @@ nav .on{color:var(--fg)}nav svg{width:24px;height:24px;fill:none;stroke:currentC
 .info{display:flex;gap:10px;padding:8px 12px 0}img.av,.v img.av{width:36px;height:36px;aspect-ratio:1;object-fit:cover;border-radius:50%;flex:none}.info small{display:block;opacity:.65}
 #shorts{bottom:calc(58px + env(safe-area-inset-bottom));overflow:hidden;scroll-snap-type:none;z-index:1}
 #shorts.off{visibility:hidden}
-#stage{position:absolute;inset:env(safe-area-inset-top) 0 0}#stage iframe{position:absolute;inset:0}#cover{z-index:2}#poster{z-index:3}#badge{z-index:4}
+#stage{position:absolute;inset:env(safe-area-inset-top) 0 0}
 #cover{position:absolute;inset:0;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 #fx{position:absolute;inset:0;display:grid;place-items:center;font-size:72px;pointer-events:none;text-shadow:0 2px 8px #000}
 #badge{position:absolute;top:8px;inset-inline:0;margin:auto;width:max-content;background:#0009;color:#fff;border-radius:14px;padding:3px 10px;font-size:13px;pointer-events:none}
@@ -239,34 +239,30 @@ let sbtn;
 const markSave=()=>sbtn?.classList.toggle("on",!!items[pos]&&isSaved(items[pos]));
 function mark(fast){badge.textContent=fast?"2×":base!=1?base+"×":""}
 // NX is a hidden second player that only holds the next Short, cued and not playing
-let NX,noSpare=false,swapTimer; // spare plays muted so iOS buffers it; unmute happens in the swipe gesture
+let NX,noSpare=false; // prepare the next Short silently, then enable sound on the swipe gesture
 const SHORT="&controls=0&fs=0&disablekb=1&iv_load_policy=3";
-const visible=(p,on)=>{const f=p.getIframe();f.style.position="absolute";f.style.inset="0";f.style.zIndex=on?1:0;f.style.opacity=on?1:.01;f.style.pointerEvents="none"};
+const visible=(p,on)=>{const f=p?.getIframe?.();if(!f)return;f.style.visibility="visible";f.style.opacity=on?"1":"0";f.style.pointerEvents=on?"auto":"none"};
 function load(n){
   if(n<0||n>=items.length||!ready)return;
-  clearTimeout(swapTimer);
-  if(n==pos+1&&NX?.ok&&NX.vid==items[n].id)return swap(n);
+  if(n==pos+1&&NX?.ok&&NX.vid==items[n].id&&NX.played)return swap(n);
   pos=n;SP.loadVideoById(items[n].id);SP.unMute();
 }
 function swap(n){
-  const old=SP,next=NX;old.pauseVideo();old.buffered=false;NX=old;NX.vid=items[pos].id;SP=next;pos=n;
-  visible(old,false);visible(SP,true);SP.played=false;SP.buffered=false;SP.seekTo(0,true);SP.unMute();SP.playVideo();setTimeout(prepare,400);
-  // if the phone will not start it with sound, go back to the one-player way for this session
-  swapTimer=setTimeout(()=>{
-    if(tab!="s"||SP!=next||(!SP.isMuted()&&(SP.played||SP.getPlayerState()==3)))return;
-    noSpare=true;SP=old;NX=null;visible(old,true);next.destroy();SP.loadVideoById(items[pos].id);SP.unMute()},3000);
+  const old=SP,next=NX;old.pauseVideo();NX=old;NX.vid=items[pos].id;SP=next;pos=n;
+  visible(old,false);visible(SP,true);SP.played=false;SP.unMute();SP.playVideo();
+  // Do not destroy/reload the prepared player on a fixed timeout: iOS may still be buffering.
 }
 function prepare(){
   const v=items[pos+1];if(noSpare||!v||tab!="s")return;
-  new Image().src=thumb(v);
-  if(!NX){const f=frame(v,"&autoplay=1&mute=1"+SHORT);cover.before(f);NX=shortPlayer(f);NX.vid=v.id;visible(NX,false)}
-  else if(NX.ok&&NX.vid!=v.id){NX.vid=v.id;NX.mute();NX.loadVideoById(v.id)}
+  if(!NX){const f=frame(v,SHORT);f.style.visibility="visible";f.style.opacity="0";f.style.pointerEvents="none";cover.before(f);NX=shortPlayer(f);NX.vid=v.id}
+  else if(NX.ok&&NX.vid!=v.id){NX.mute();NX.played=false;NX.cueVideoById(v.id);NX.vid=v.id;setTimeout(()=>{if(NX?.vid==v.id&&NX!==SP){NX.mute();NX.playVideo()}},180)}
+  else if(NX.ok&&NX.getPlayerState()!=1){NX.played=false;NX.mute();NX.playVideo()}
 }
 function shortPlayer(f){
   const p=new YT.Player(f,{events:{
     onReady:()=>{p.ok=true;if(p!==SP){p.mute();p.playVideo();return}ready=true;if(tab=="s"){p.unMute();p.playVideo()}},
     onStateChange:e=>{
-      if(p!==SP){if(e.data==1&&!p.buffered){p.buffered=true;setTimeout(()=>{if(p!==SP){p.pauseVideo();p.seekTo(0,true)}},2000)}return}
+      if(p!==SP){if(e.data==1)p.played=true;return}
       if(tab!="s"){if(e.data==1)p.pauseVideo();return}
       const id=p.getVideoData().video_id;if(id&&id!=items[pos].id){p.loadVideoById(items[pos].id);return}
       // the cover goes on only after playback started, so iOS can get its first tap
@@ -355,7 +351,7 @@ function render(){
   const M=$("#main");
   if(!$("nav").firstChild||$("nav").dataset.tab!=tab){$("nav").dataset.tab=tab;$("nav").replaceChildren(...[["v","דף הבית","home"],["s","Shorts","shorts"],["c","ערוצים","subs"],["m","שמורים","saved"]].map(([k,t,i])=>el("button",{className:tab==k?"on":"",onclick:()=>{if(k=="c"&&tab=="c"&&manage&&Date.now()-held<1500)return;tab=k;manage=false;shown=30;filter="";if(k=="s")closeVideo();else if(!$("#player").hidden)mini(true);if(k=="s"){const all=fresh();if(!SP||items.length!=all.length){const id=items[pos]?.id;items=all;pos=Math.max(0,all.findIndex(v=>v.id==id))}}render();scrollTo(0,0)}},icon(i),t)));onHold($("nav").children[2],()=>{held=Date.now();tab="c";manage=true;closeVideo();render()})}
   if(tab=="s"){M.replaceChildren();showShorts();return}
-  $("#shorts").classList.add("off");if(ready)SP.pauseVideo();
+  $("#shorts").classList.add("off");if(ready)SP.pauseVideo();if(NX?.ok){NX.pauseVideo();NX.played=false;}
   if(tab=="m"){M.replaceChildren(title("שמורים"),...(saved.length?saved.map(v=>card(v)):[el("p",{textContent:"לוחצים על סימן השמירה ליד סרטון, והוא יופיע כאן."})]));return}
   if(tab=="c"){
     $("#modal")?.remove();
