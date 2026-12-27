@@ -105,7 +105,7 @@ html.lock,html.lock body{overflow:hidden}::-webkit-scrollbar{display:none}#rest{
 .sw{position:sticky;top:env(safe-area-inset-top);z-index:1}.sw .search{position:static;padding-left:46px}
 .sw button{position:absolute;left:4px;top:50%;transform:translateY(-50%);background:none;padding:8px 12px}
 input[type=search]::-webkit-search-cancel-button{display:none}
-#stage iframe{position:absolute;inset:0;pointer-events:none}#poster{z-index:1;opacity:1}#cover{z-index:2}#gear,#ssave,#prog,#sheet{z-index:10;pointer-events:auto}
+#stage iframe{position:absolute;inset:0;pointer-events:none}#poster{z-index:1;opacity:1}#vt{position:fixed;top:calc(env(safe-area-inset-top) + 6px);right:6px;z-index:12;background:#0007;color:#fff;font:700 11px -apple-system,sans-serif;padding:2px 6px;border-radius:6px;pointer-events:none;opacity:.75}#cover{z-index:2}#gear,#ssave,#prog,#sheet{z-index:10;pointer-events:auto}
 #poster.up{animation:up .2s ease-out}#poster.down{animation:down .2s ease-out}
 @keyframes up{from{transform:translateY(100%)}}@keyframes down{from{transform:translateY(-100%)}}
 </style></head><body>
@@ -282,7 +282,6 @@ function swap(n){
   visible(old,false);visible(SP,true);started=true;fadePoster();preloadThumbs();
   // the player that just went behind stays playing muted, so the next swap needs no play() call
   try{old.mute();if(old.getPlayerState()!=1)old.playVideo()}catch{}
-  setTimeout(()=>{try{if(NX&&NX!==SP&&NX.getCurrentTime&&NX.getCurrentTime()>0.4)rewind(NX)}catch{}},700);
   // if the phone will not start it with sound, go back to the one-player way for this session
   swapTimer=setTimeout(()=>{
     if(tab!="s"||SP!=next||(!SP.isMuted()&&(SP.played||SP.getPlayerState()==3)))return;
@@ -300,6 +299,7 @@ function shortPlayer(f){
     onStateChange:e=>{
       if(p!==SP){
         // keep the spare playing, but never far from the start of the Short
+        if(e.data==1){clearTimeout(p.rewind);p.rewind=setTimeout(()=>{if(p!==SP&&p.getCurrentTime&&p.getCurrentTime()>0.6)rewind(p)},4000)}
         if(e.data==0)rewind(p);
         return}
       if(tab!="s"){if(e.data==1)p.pauseVideo();return}
@@ -340,7 +340,7 @@ function showShorts(){
   if(!items.length)items=fresh();if(!items.length){S.hidden=true;return}
   if(!items[pos])pos=0;const f=frame(items[pos],SHORT);
   cover=el("div",{id:"cover"});badge=el("div",{id:"badge"});sbtn=el("button",{id:"ssave",ariaLabel:"שמירה",onclick:()=>{toggleSave(items[pos]);markSave()}},icon("saved"));markSave();poster=el("div",{id:"poster",hidden:true});
-  S.append(el("div",{id:"stage"},f,poster,cover,badge),el("button",{id:"gear",textContent:"⋮",ariaLabel:"עוד",onclick:settings}),sbtn,progress());gestures(cover);
+  S.append(el("div",{id:"stage"},f,poster,cover,badge),el("div",{id:"vt",textContent:"3"}),el("button",{id:"gear",textContent:"⋮",ariaLabel:"עוד",onclick:settings}),sbtn,progress());gestures(cover);
   whenYT(()=>SP=shortPlayer(f));
 }
 function gestures(c){
