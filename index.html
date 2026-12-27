@@ -32,7 +32,7 @@ nav .on{color:var(--fg)}nav svg{width:24px;height:24px;fill:none;stroke:currentC
 #cover{position:absolute;inset:0;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 #fx{position:absolute;inset:0;display:grid;place-items:center;font-size:72px;pointer-events:none;text-shadow:0 2px 8px #000}
 #badge{position:absolute;top:8px;inset-inline:0;margin:auto;width:max-content;background:#0009;color:#fff;border-radius:14px;padding:3px 10px;font-size:13px;pointer-events:none}
-#badge:empty{display:none}#poster{position:absolute;inset:0;background:#000 center/cover no-repeat;pointer-events:none}
+#badge:empty{display:none}#poster{position:absolute;inset:0;background:#000 center/cover no-repeat;pointer-events:none;z-index:1;transition:opacity .6s ease}
 #gear{position:absolute;bottom:90px;right:10px;border-radius:50%;width:44px;height:44px;padding:0;background:#0009;color:#fff;font-size:22px}
 #sheet{position:absolute;bottom:0;inset-inline:0;background:var(--card);color:var(--fg);border-radius:16px 16px 0 0;padding:12px}
 #sheet button{display:block;width:100%;text-align:start;background:none}
@@ -243,30 +243,39 @@ function mark(fast){badge.textContent=fast?"2×":base!=1?base+"×":""}
 let NX,noSpare=false,swapTimer;
 const SHORT="&controls=0&fs=0&disablekb=1&iv_load_policy=3";
 const visible=(p,on)=>{const f=p.getIframe();f.style.opacity=on?"1":"0.01";f.style.zIndex=on?"1":"0"};
+let veilTimer;
+function veil(v){
+  if(!poster||!v)return;clearTimeout(veilTimer);
+  poster.style.transition="none";poster.style.opacity="1";
+  poster.style.backgroundImage=still(v);poster.hidden=false;
+  veilTimer=setTimeout(()=>{poster.style.transition="opacity .6s ease";poster.style.opacity="0";
+    veilTimer=setTimeout(()=>poster.hidden=true,650)},2400);
+}
 function load(n){
   if(n<0||n>=items.length||!ready)return;
+  veil(items[n]);
   clearTimeout(swapTimer);
   if(n==pos+1&&NX?.ok&&NX.vid==items[n].id)return swap(n);
   pos=n;SP.loadVideoById(items[n].id);SP.unMute();
 }
 function swap(n){
   const old=SP,next=NX;old.pauseVideo();NX=old;NX.vid=items[pos].id;SP=next;pos=n;
-  visible(old,false);visible(SP,true);SP.played=false;SP.setPlaybackRate(base);SP.unMute();started=true;if(![1,3].includes(SP.getPlayerState()))SP.playVideo();
+  visible(old,false);visible(SP,true);SP.played=false;SP.unMute();SP.playVideo();
   // if the phone will not start it with sound, go back to the one-player way for this session
   swapTimer=setTimeout(()=>{
-    if(tab!="s"||SP!=next||(!SP.isMuted()&&(SP.played||SP.getPlayerState()==1||SP.getPlayerState()==3)))return;
+    if(tab!="s"||SP!=next||(!SP.isMuted()&&(SP.played||SP.getPlayerState()==3)))return;
     noSpare=true;SP=old;NX=null;visible(old,true);next.destroy();SP.loadVideoById(items[pos].id);SP.unMute()},3000);
 }
 function prepare(){
-  const v=items[pos+1];if(noSpare||!v||tab!="s")return;
+  const v=items[pos+1];if(!v||tab!="s")return;new Image().src=thumb(v);if(noSpare)return;
   if(!NX){const f=frame(v,SHORT+"&autoplay=1&mute=1");f.style.opacity="0.01";f.style.zIndex="0";cover.before(f);NX=shortPlayer(f);NX.vid=v.id}
   else if(NX.ok&&NX.vid!=v.id){NX.armed=false;NX.mute();NX.loadVideoById(v.id);NX.vid=v.id}
 }
 function shortPlayer(f){
   const p=new YT.Player(f,{events:{
-    onReady:()=>{p.ok=true;if(p!==SP){p.mute();p.playVideo();return}ready=true;markSave();prepare()},
+    onReady:()=>{p.ok=true;if(p!==SP){p.mute();p.playVideo();return}ready=true;markSave();if(started&&tab=="s"){p.unMute();p.playVideo()}},
     onStateChange:e=>{
-      if(p!==SP){if(e.data==1){p.armed=true;p.setPlaybackRate(0.25)}if(e.data==0){p.seekTo(0);p.playVideo()}return}
+      if(p!==SP){if(e.data==1&&!p.armed){p.armed=true;setTimeout(()=>{if(p!==SP){p.pauseVideo();p.seekTo(0)}},2000)}return}
       if(tab!="s"){if(e.data==1)p.pauseVideo();return}
       const id=p.getVideoData().video_id;if(id&&id!=items[pos].id){p.loadVideoById(items[pos].id);return}
       // the cover goes on only after playback started, so iOS can get its first tap
@@ -322,7 +331,7 @@ function gestures(c){
   c.onpointerup=e=>{const dx=e.clientX-x,dy=e.clientY-y,was=fast;end();if(was)return;
     if(dx>70&&dx>Math.abs(dy))return openChannel(items[pos].c);
     if(Math.abs(dy)>50)return load(pos+(dy<0?1:-1));
-    if(Math.hypot(dx,dy)<12){if(!started){SP?.unMute();SP?.playVideo()}else SP.getPlayerState()==1?SP.pauseVideo():SP.playVideo()}};
+    if(Math.hypot(dx,dy)<12){if(!started){started=true;veil(items[pos]);SP?.unMute();SP?.playVideo()}else SP.getPlayerState()==1?SP.pauseVideo():SP.playVideo()}};
 }
 document.addEventListener("gesturestart",e=>e.preventDefault());
 const avatar=id=>el("img",{className:"av",alt:"",src:channels.find(c=>c.id==id)?.img||""});
