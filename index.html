@@ -276,12 +276,10 @@ function load(n){
   pos=n;wantId=v.id;SP.loadVideoById(v.id);SP.unMute();
 }
 function swap(n){
-  const old=SP,next=NX;NX=old;NX.vid=items[pos]?.id;SP=next;pos=n;wantId=items[n].id;
+  const old=SP,next=NX;old.pauseVideo();NX=old;NX.vid=items[pos].id;SP=next;pos=n;wantId=items[n].id;
   clearTimeout(next.rewind);
-  next.unMute();
+  rewind(next);next.unMute();if(next.getPlayerState&&next.getPlayerState()!=1)next.playVideo();
   visible(old,false);visible(SP,true);started=true;fadePoster();preloadThumbs();
-  // the player that just went behind stays playing muted, so the next swap needs no play() call
-  try{old.mute();if(old.getPlayerState()!=1)old.playVideo()}catch{}
   // if the phone will not start it with sound, go back to the one-player way for this session
   swapTimer=setTimeout(()=>{
     if(tab!="s"||SP!=next||(!SP.isMuted()&&(SP.played||SP.getPlayerState()==3)))return;
@@ -299,7 +297,7 @@ function shortPlayer(f){
     onStateChange:e=>{
       if(p!==SP){
         // keep the spare playing, but never far from the start of the Short
-        if(e.data==1){clearTimeout(p.rewind);p.rewind=setTimeout(()=>{if(p!==SP&&p.getCurrentTime&&p.getCurrentTime()>0.6)rewind(p)},4000)}
+        if(e.data==1){clearTimeout(p.rewind);p.rewind=setTimeout(()=>{if(p!==SP)rewind(p)},6000)}
         if(e.data==0)rewind(p);
         return}
       if(tab!="s"){if(e.data==1)p.pauseVideo();return}
@@ -340,7 +338,7 @@ function showShorts(){
   if(!items.length)items=fresh();if(!items.length){S.hidden=true;return}
   if(!items[pos])pos=0;const f=frame(items[pos],SHORT);
   cover=el("div",{id:"cover"});badge=el("div",{id:"badge"});sbtn=el("button",{id:"ssave",ariaLabel:"שמירה",onclick:()=>{toggleSave(items[pos]);markSave()}},icon("saved"));markSave();poster=el("div",{id:"poster",hidden:true});
-  S.append(el("div",{id:"stage"},f,poster,cover,badge),el("div",{id:"vt",textContent:"3"}),el("button",{id:"gear",textContent:"⋮",ariaLabel:"עוד",onclick:settings}),sbtn,progress());gestures(cover);
+  S.append(el("div",{id:"stage"},f,poster,cover,badge),el("div",{id:"vt",textContent:"2"}),el("button",{id:"gear",textContent:"⋮",ariaLabel:"עוד",onclick:settings}),sbtn,progress());gestures(cover);
   whenYT(()=>SP=shortPlayer(f));
 }
 function gestures(c){
