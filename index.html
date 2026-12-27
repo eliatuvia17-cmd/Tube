@@ -182,7 +182,7 @@ function frame(v,extra){
 }
 const whenYT=fn=>window.YT?.Player?fn():setTimeout(whenYT,200,fn);
 let VP,cur,cc=false;
-const noCaptions=p=>{if(!cc)try{if(p.getOptions().includes("captions"))p.unloadModule("captions")}catch{}};
+const noCaptions=p=>{const off=()=>{if(!cc)try{p.setOption("captions","track",{});p.unloadModule("captions")}catch{}};off();setTimeout(off,1200)};
 function closeVideo(){const P=$("#player");P.hidden=true;P.className="";P.removeAttribute("style");document.documentElement.classList.remove("lock");P.replaceChildren();VP=null}
 let miniPos=store("miniPos",null);
 function place(P,x,y){const cl=(v,max)=>Math.min(Math.max(v,0),max);
@@ -239,7 +239,7 @@ let sbtn;
 const markSave=()=>sbtn?.classList.toggle("on",!!items[pos]&&isSaved(items[pos]));
 function mark(fast){badge.textContent=fast?"2×":base!=1?base+"×":""}
 // NX is a hidden second player that only holds the next Short, cued and not playing
-let NX,noSpare=false,swapTimer;
+let NX,noSpare=true,swapTimer; // the second player would not start with sound on iPhone
 const SHORT="&controls=0&fs=0&disablekb=1&iv_load_policy=3";
 const visible=(p,on)=>p.getIframe().style.visibility=on?"":"hidden";
 function load(n){
@@ -269,7 +269,7 @@ function shortPlayer(f){
       if(tab!="s"){if(e.data==1)p.pauseVideo();return}
       const id=p.getVideoData().video_id;if(id&&id!=items[pos].id){p.loadVideoById(items[pos].id);return}
       // the cover goes on only after playback started, so iOS can get its first tap
-      if(e.data==1){p.played=true;markSave();see(items[pos]);cover.hidden=false;if(base!=1)p.setPlaybackRate(base);mark();setTimeout(prepare,300)}
+      if(e.data==1){p.played=true;markSave();see(items[pos]);cover.hidden=false;if(base!=1)p.setPlaybackRate(base);mark();noCaptions(p);setTimeout(prepare,300)}
       if(e.data==0){p.seekTo(0);p.playVideo()}},
     onApiChange:()=>noCaptions(p),
     onError:()=>{if(p===SP)load(pos+1)}}});
