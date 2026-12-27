@@ -250,7 +250,7 @@ function load(n){
 }
 function swap(n){
   const old=SP,next=NX;old.pauseVideo();old.buffered=false;NX=old;NX.vid=items[pos].id;SP=next;pos=n;
-  visible(old,false);visible(SP,true);SP.played=false;SP.buffered=false;SP.seekTo(0,true);SP.unMute();SP.playVideo();setTimeout(prepare,400);
+  visible(old,false);visible(SP,true);SP.played=false;SP.buffered=false;SP.unMute();SP.playVideo();setTimeout(prepare,400);
   // if the phone will not start it with sound, go back to the one-player way for this session
   swapTimer=setTimeout(()=>{
     if(tab!="s"||SP!=next||(!SP.isMuted()&&(SP.played||SP.getPlayerState()==3)))return;
@@ -266,7 +266,7 @@ function shortPlayer(f){
   const p=new YT.Player(f,{events:{
     onReady:()=>{p.ok=true;if(p!==SP){p.mute();p.playVideo();return}ready=true;if(tab=="s"){p.unMute();p.playVideo()}},
     onStateChange:e=>{
-      if(p!==SP){if(e.data==1&&!p.buffered){p.buffered=true;setTimeout(()=>{if(p!==SP){p.pauseVideo();p.seekTo(0,true)}},2000)}return}
+      if(p!==SP){if(e.data==1&&!p.buffered){p.buffered=true;setTimeout(()=>{if(p!==SP){p.pauseVideo();p.seekTo(0,true)}},3500)}return}
       if(tab!="s"){if(e.data==1)p.pauseVideo();return}
       const id=p.getVideoData().video_id;if(id&&id!=items[pos].id){p.loadVideoById(items[pos].id);return}
       // the cover goes on only after playback started, so iOS can get its first tap
