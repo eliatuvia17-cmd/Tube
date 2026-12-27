@@ -278,7 +278,7 @@ function load(n){
 function swap(n){
   const old=SP,next=NX;NX=old;NX.vid=items[pos]?.id;SP=next;pos=n;wantId=items[n].id;
   clearTimeout(next.rewind);
-  next.unMute();
+  next.setVolume(100);
   visible(old,false);visible(SP,true);started=true;fadePoster();preloadThumbs();
   // the player that just went behind stays playing muted, so the next swap needs no play() call
   try{old.mute();if(old.getPlayerState()!=1)old.playVideo()}catch{}
@@ -295,7 +295,7 @@ function prepare(){
 }
 function shortPlayer(f){
   const p=new YT.Player(f,{events:{
-    onReady:()=>{p.ok=true;if(p!==SP){p.mute();p.playVideo();return}ready=true;markSave();if(started&&tab=="s"){p.unMute();p.playVideo()}},
+    onReady:()=>{p.ok=true;if(p!==SP){p.mute();p.playVideo();setTimeout(()=>{try{p.unMute();p.setVolume(0)}catch{}},900);return}ready=true;markSave();if(started&&tab=="s"){p.unMute();p.playVideo()}},
     onStateChange:e=>{
       if(p!==SP){
         // keep the spare playing, but never far from the start of the Short
