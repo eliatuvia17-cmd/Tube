@@ -105,7 +105,7 @@ html.lock,html.lock body{overflow:hidden}::-webkit-scrollbar{display:none}#rest{
 .sw{position:sticky;top:env(safe-area-inset-top);z-index:1}.sw .search{position:static;padding-left:46px}
 .sw button{position:absolute;left:4px;top:50%;transform:translateY(-50%);background:none;padding:8px 12px}
 input[type=search]::-webkit-search-cancel-button{display:none}
-#stage{overflow:hidden}#stage iframe{position:absolute;inset:-70px 0;pointer-events:none}#poster{z-index:1;opacity:1}#cover{z-index:2}#gear,#ssave,#prog,#sheet{z-index:10;pointer-events:auto}
+#stage iframe{position:absolute;inset:0;pointer-events:none}#poster{z-index:1;opacity:1}#cover{z-index:2}#gear,#ssave,#prog,#sheet{z-index:10;pointer-events:auto}
 #poster.up{animation:up .2s ease-out}#poster.down{animation:down .2s ease-out}
 @keyframes up{from{transform:translateY(100%)}}@keyframes down{from{transform:translateY(-100%)}}
 </style></head><body>
@@ -276,10 +276,12 @@ function load(n){
   pos=n;wantId=v.id;SP.loadVideoById(v.id);SP.unMute();
 }
 function swap(n){
-  const old=SP,next=NX;old.pauseVideo();NX=old;NX.vid=items[pos].id;SP=next;pos=n;wantId=items[n].id;
+  const old=SP,next=NX;NX=old;NX.vid=items[pos]?.id;SP=next;pos=n;wantId=items[n].id;
   clearTimeout(next.rewind);
-  rewind(next);next.unMute();if(next.getPlayerState&&next.getPlayerState()!=1)next.playVideo();
+  next.unMute();
   visible(old,false);visible(SP,true);started=true;fadePoster();preloadThumbs();
+  // the player that just went behind stays playing muted, so the next swap needs no play() call
+  try{old.mute();if(old.getPlayerState()!=1)old.playVideo()}catch{}
   // if the phone will not start it with sound, go back to the one-player way for this session
   swapTimer=setTimeout(()=>{
     if(tab!="s"||SP!=next||(!SP.isMuted()&&(SP.played||SP.getPlayerState()==3)))return;
@@ -297,7 +299,7 @@ function shortPlayer(f){
     onStateChange:e=>{
       if(p!==SP){
         // keep the spare playing, but never far from the start of the Short
-        if(e.data==1){clearTimeout(p.rewind);p.rewind=setTimeout(()=>{if(p!==SP)rewind(p)},6000)}
+        if(e.data==1){clearTimeout(p.rewind);p.rewind=setTimeout(()=>{if(p!==SP&&p.getCurrentTime&&p.getCurrentTime()>0.6)rewind(p)},4000)}
         if(e.data==0)rewind(p);
         return}
       if(tab!="s"){if(e.data==1)p.pauseVideo();return}
