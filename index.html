@@ -232,7 +232,7 @@ function play(v){
     if(e.data==0)box.append(el("button",{className:"end",textContent:"נגן שוב",onclick:()=>{p.seekTo(0);p.playVideo()}}))}}})})
 }
 // one Shorts player for the whole session, so sound stays allowed after it first starts
-let kind="v",SP,ready=false,items=[],pos=0,cover,fx,soundOn=false;
+let kind="v",SP,ready=false,started=false,items=[],pos=0,cover,fx;
 const flash=t=>{fx.textContent=t;clearTimeout(fx.t);fx.t=setTimeout(()=>fx.textContent="",700)};
 let base=1,poster,badge;
 const still=v=>`url(${thumb(v)})`;
@@ -247,14 +247,14 @@ function load(n){
   if(n<0||n>=items.length||!ready)return;
   clearTimeout(swapTimer);
   if(n==pos+1&&NX?.ok&&NX.vid==items[n].id)return swap(n);
-  pos=n;SP.loadVideoById(items[n].id);soundOn?SP.unMute():SP.mute();
+  pos=n;SP.loadVideoById(items[n].id);SP.unMute();
 }
 function swap(n){
   const old=SP,next=NX;old.pauseVideo();NX=old;NX.vid=items[pos].id;SP=next;pos=n;
-  visible(old,false);visible(SP,true);SP.played=SP.getPlayerState()==1;SP.setPlaybackRate(base);if(soundOn)SP.unMute();if(SP.getPlayerState()!=1)SP.playVideo();markSave();see(items[pos]);noCaptions(SP);setTimeout(prepare,300);
+  visible(old,false);visible(SP,true);SP.played=false;SP.setPlaybackRate(base);SP.unMute();started=true;if(![1,3].includes(SP.getPlayerState()))SP.playVideo();
   // if the phone will not start it with sound, go back to the one-player way for this session
   swapTimer=setTimeout(()=>{
-    if(!soundOn||tab!="s"||SP!=next||(!SP.isMuted()&&(SP.played||SP.getPlayerState()==3)))return;
+    if(tab!="s"||SP!=next||(!SP.isMuted()&&(SP.played||SP.getPlayerState()==1||SP.getPlayerState()==3)))return;
     noSpare=true;SP=old;NX=null;visible(old,true);next.destroy();SP.loadVideoById(items[pos].id);SP.unMute()},3000);
 }
 function prepare(){
@@ -264,13 +264,13 @@ function prepare(){
 }
 function shortPlayer(f){
   const p=new YT.Player(f,{events:{
-    onReady:()=>{p.ok=true;if(p!==SP){p.mute();p.playVideo();return}ready=true;if(tab=="s"){soundOn?p.unMute():p.mute();p.playVideo()}},
+    onReady:()=>{p.ok=true;if(p!==SP){p.mute();p.playVideo();return}ready=true;markSave();prepare()},
     onStateChange:e=>{
-      if(p!==SP){if(e.data==1&&!p.armed){p.armed=true;p.setPlaybackRate(0.25)}if(e.data==0){p.seekTo(0,true);p.playVideo()}return}
+      if(p!==SP){if(e.data==1){p.armed=true;p.setPlaybackRate(0.25)}if(e.data==0){p.seekTo(0);p.playVideo()}return}
       if(tab!="s"){if(e.data==1)p.pauseVideo();return}
       const id=p.getVideoData().video_id;if(id&&id!=items[pos].id){p.loadVideoById(items[pos].id);return}
       // the cover goes on only after playback started, so iOS can get its first tap
-      if(e.data==1){p.played=true;markSave();see(items[pos]);cover.hidden=false;if(base!=1)p.setPlaybackRate(base);mark();noCaptions(p);setTimeout(prepare,300)}
+      if(e.data==1){p.played=true;started=true;markSave();see(items[pos]);cover.hidden=false;if(base!=1)p.setPlaybackRate(base);mark();noCaptions(p);setTimeout(prepare,300)}
       if(e.data==0){p.seekTo(0);p.playVideo()}},
     onApiChange:()=>noCaptions(p),
     onError:()=>{if(p===SP)load(pos+1)}}});
@@ -281,7 +281,7 @@ const r=v=>{if(!rank.has(v.id))rank.set(v.id,Math.random()+(seen.has(v.id)?1:0))
 const mix=a=>a.sort((x,y)=>r(x)-r(y));
 const fresh=()=>mix(list(["UUSH"]));
 document.addEventListener("visibilitychange",()=>{if(document.hidden)away=Date.now();else if(away&&Date.now()-away>18e5){rank=new Map();if($("#player").hidden&&tab!="s")render();sync()}});
-function openAt(all,i){closeVideo();soundOn=true;items=all;pos=i;tab="s";render();load(i)}
+function openAt(all,i){closeVideo();items=all;pos=i;tab="s";render();load(i)}
 function openChannel(id){filter=id;tab="v";shown=30;q="";render();scrollTo(0,0)}
 function settings(){
   const close=()=>$("#sheet")?.remove();if($("#sheet"))return close();
@@ -301,9 +301,9 @@ function progress(){
 }
 function showShorts(){
   const S=$("#shorts");S.hidden=false;S.classList.remove("off");
-  if(S.firstChild){if(ready){soundOn?SP.unMute():SP.mute();SP.playVideo()}return}
+  if(S.firstChild){if(ready&&started)SP.playVideo();return}
   if(!items.length)items=fresh();if(!items.length){S.hidden=true;return}
-  if(!items[pos])pos=0;const f=frame(items[pos],SHORT+"&autoplay=1&mute=1");
+  if(!items[pos])pos=0;const f=frame(items[pos],SHORT);
   cover=el("div",{id:"cover"});badge=el("div",{id:"badge"});sbtn=el("button",{id:"ssave",ariaLabel:"שמירה",onclick:()=>{toggleSave(items[pos]);markSave()}},icon("saved"));markSave();poster=el("div",{id:"poster",hidden:true});
   S.append(el("div",{id:"stage"},f,poster,cover,badge),el("button",{id:"gear",textContent:"⋮",ariaLabel:"עוד",onclick:settings}),sbtn,progress());gestures(cover);
   whenYT(()=>SP=shortPlayer(f));
@@ -321,8 +321,8 @@ function gestures(c){
   c.onpointercancel=end;
   c.onpointerup=e=>{const dx=e.clientX-x,dy=e.clientY-y,was=fast;end();if(was)return;
     if(dx>70&&dx>Math.abs(dy))return openChannel(items[pos].c);
-    if(Math.abs(dy)>50){soundOn=true;return load(pos+(dy<0?1:-1))}
-    if(Math.hypot(dx,dy)<12){if(!soundOn){soundOn=true;SP?.unMute();SP?.playVideo()}else SP.getPlayerState()==1?SP.pauseVideo():SP.playVideo()}};
+    if(Math.abs(dy)>50)return load(pos+(dy<0?1:-1));
+    if(Math.hypot(dx,dy)<12){if(!started){SP?.unMute();SP?.playVideo()}else SP.getPlayerState()==1?SP.pauseVideo():SP.playVideo()}};
 }
 document.addEventListener("gesturestart",e=>e.preventDefault());
 const avatar=id=>el("img",{className:"av",alt:"",src:channels.find(c=>c.id==id)?.img||""});
