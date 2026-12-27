@@ -243,25 +243,34 @@ function mark(fast){badge.textContent=fast?"2×":base!=1?base+"×":""}
 let NX,noSpare=false,swapTimer; // spare plays muted so iOS buffers it; unmute happens in the swipe gesture
 const SHORT="&controls=0&fs=0&disablekb=1&iv_load_policy=3";
 const visible=(p,on)=>{const f=p.getIframe();f.style.position="absolute";f.style.inset="0";f.style.zIndex=on?1:0;f.style.opacity=on?1:.01;f.style.pointerEvents="none"};
+function freshShort(v){
+  const f=frame(v,"&autoplay=1&mute=1"+SHORT);cover.before(f);
+  const p=shortPlayer(f);p.vid=v.id;return p
+}
 function load(n){
   if(n<0||n>=items.length||!ready)return;
   clearTimeout(swapTimer);
   if(n==pos+1&&NX?.ok&&NX.vid==items[n].id)return swap(n);
-  pos=n;SP.loadVideoById(items[n].id);SP.unMute();
+  const old=SP;pos=n;SP=freshShort(items[n]);visible(SP,true);
+  if(old&&old!==SP)old.destroy();
+  if(NX){NX.destroy();NX=null}
+  try{SP.unMute()}catch{}markSave();see(items[pos]);cover.hidden=false;mark();setTimeout(prepare,400);
 }
 function swap(n){
-  const old=SP,next=NX;old.pauseVideo();old.buffered=false;NX=old;NX.vid=items[pos].id;SP=next;pos=n;
-  visible(old,false);visible(SP,true);SP.buffered=false;SP.unMute();SP.setPlaybackRate(base);if(SP.getPlayerState()!=1)SP.playVideo();SP.played=SP.getPlayerState()==1;markSave();see(items[pos]);cover.hidden=false;mark();setTimeout(prepare,400);
-  // if the phone will not start it with sound, go back to the one-player way for this session
+  const old=SP,next=NX;NX=null;SP=next;pos=n;
+  visible(SP,true);SP.unMute();SP.setPlaybackRate(base);if(SP.getPlayerState()!=1)SP.playVideo();SP.played=SP.getPlayerState()==1;markSave();see(items[pos]);cover.hidden=false;mark();
+  if(old&&old!==SP)setTimeout(()=>old.destroy(),350);
+  setTimeout(prepare,400);
+  // if the phone will not start it with sound, fall back to a fresh single player for this Short
   swapTimer=setTimeout(()=>{
     if(tab!="s"||SP!=next||(!SP.isMuted()&&(SP.played||SP.getPlayerState()==3)))return;
-    noSpare=true;SP=old;NX=null;visible(old,true);next.destroy();SP.loadVideoById(items[pos].id);SP.unMute()},3000);
+    noSpare=true;const bad=SP;SP=freshShort(items[pos]);visible(SP,true);bad.destroy();try{SP.unMute()}catch{}},3000);
 }
 function prepare(){
   const v=items[pos+1];if(noSpare||!v||tab!="s")return;
   new Image().src=thumb(v);
-  if(!NX){const f=frame(v,"&autoplay=1&mute=1"+SHORT);cover.before(f);NX=shortPlayer(f);NX.vid=v.id;visible(NX,false)}
-  else if(NX.ok&&NX.vid!=v.id){NX.vid=v.id;NX.mute();NX.loadVideoById(v.id)}
+  if(NX&&NX.vid!=v.id){NX.destroy();NX=null}
+  if(!NX){NX=freshShort(v);visible(NX,false)}
 }
 function shortPlayer(f){
   const p=new YT.Player(f,{events:{
@@ -272,7 +281,7 @@ function shortPlayer(f){
       // the start without any seek (a seek re-shows that overlay for ~3s)
       if(p!==SP){if(e.data==0){p.seekTo(0,true);p.playVideo()}else if(e.data==1){p.mute();if(p.getPlaybackRate()!=0.25)p.setPlaybackRate(0.25)}return}
       if(tab!="s"){if(e.data==1)p.pauseVideo();return}
-      const id=p.getVideoData().video_id;if(id&&id!=items[pos].id){p.loadVideoById(items[pos].id);return}
+      const id=p.getVideoData().video_id;if(id&&p.vid&&id!=p.vid)return
       // the cover goes on only after playback started, so iOS can get its first tap
       if(e.data==1){p.played=true;markSave();see(items[pos]);cover.hidden=false;if(base!=1)p.setPlaybackRate(base);mark();noCaptions(p);setTimeout(prepare,300)}
       if(e.data==0){p.seekTo(0);p.playVideo()}},
@@ -307,10 +316,10 @@ function showShorts(){
   const S=$("#shorts");S.hidden=false;S.classList.remove("off");
   if(S.firstChild){if(ready)SP.playVideo();return}
   if(!items.length)items=fresh();if(!items.length){S.hidden=true;return}
-  if(!items[pos])pos=0;const f=frame(items[pos],"&autoplay=1&controls=0&fs=0&disablekb=1&iv_load_policy=3");
+  if(!items[pos])pos=0;const f=frame(items[pos],"&autoplay=1&mute=1&controls=0&fs=0&disablekb=1&iv_load_policy=3");
   cover=el("div",{id:"cover",hidden:true});badge=el("div",{id:"badge"});sbtn=el("button",{id:"ssave",ariaLabel:"שמירה",onclick:()=>{toggleSave(items[pos]);markSave()}},icon("saved"));markSave();poster=el("div",{id:"poster",hidden:true});
   S.append(el("div",{id:"stage"},f,poster,cover,badge),el("button",{id:"gear",textContent:"⋮",ariaLabel:"עוד",onclick:settings}),sbtn,progress());gestures(cover);
-  whenYT(()=>SP=shortPlayer(f));
+  whenYT(()=>{SP=shortPlayer(f);SP.vid=items[pos].id;visible(SP,true)});
 }
 function gestures(c){
   let x,y,hold,fast=false,flipped=false,down=false;
@@ -318,7 +327,7 @@ function gestures(c){
   const end=()=>{down=false;clearTimeout(hold);stage().style.transform="";if(fast){SP.setPlaybackRate(base);mark()}};
   c.oncontextmenu=e=>e.preventDefault();
   c.onpointerdown=e=>{x=e.clientX;y=e.clientY;down=true;fast=flipped=false;c.setPointerCapture(e.pointerId);$("#sheet")?.remove();
-    hold=setTimeout(()=>{fast=true;SP.setPlaybackRate(2);mark(true)},400)};
+    if(SP.isMuted?.())SP.unMute();hold=setTimeout(()=>{fast=true;SP.setPlaybackRate(2);mark(true)},400)};
   c.onpointermove=e=>{if(!down)return;const dx=e.clientX-x,dy=e.clientY-y;
     if(fast){if(dy>60&&!flipped){flipped=true;base=base==2?1:2;badge.textContent=base==2?"2× ננעל":"חזרה ל-1×"}return}
     if(Math.hypot(dx,dy)>12){clearTimeout(hold);stage().style.transform=Math.abs(dy)>Math.abs(dx)?`translateY(${dy}px)`:`translateX(${Math.max(dx,0)}px)`}};
