@@ -28,7 +28,7 @@ nav .on{color:var(--fg)}nav svg{width:24px;height:24px;fill:none;stroke:currentC
 .info{display:flex;gap:10px;padding:8px 12px 0}img.av,.v img.av{width:36px;height:36px;aspect-ratio:1;object-fit:cover;border-radius:50%;flex:none}.info small{display:block;opacity:.65}
 #shorts{bottom:calc(58px + env(safe-area-inset-bottom));overflow:hidden;scroll-snap-type:none;z-index:1}
 #shorts.off{visibility:hidden}
-#stage{position:absolute;inset:env(safe-area-inset-top) 0 0}#stage iframe{position:absolute;inset:0}#cover{z-index:2}#poster{z-index:3}#badge{z-index:4}
+#stage{position:absolute;inset:env(safe-area-inset-top) 0 0}
 #cover{position:absolute;inset:0;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 #fx{position:absolute;inset:0;display:grid;place-items:center;font-size:72px;pointer-events:none;text-shadow:0 2px 8px #000}
 #badge{position:absolute;top:8px;inset-inline:0;margin:auto;width:max-content;background:#0009;color:#fff;border-radius:14px;padding:3px 10px;font-size:13px;pointer-events:none}
@@ -105,23 +105,9 @@ html.lock,html.lock body{overflow:hidden}::-webkit-scrollbar{display:none}#rest{
 .sw{position:sticky;top:env(safe-area-inset-top);z-index:1}.sw .search{position:static;padding-left:46px}
 .sw button{position:absolute;left:4px;top:50%;transform:translateY(-50%);background:none;padding:8px 12px}
 input[type=search]::-webkit-search-cancel-button{display:none}
-#gear,#ssave,#prog,#sheet{z-index:10;pointer-events:auto}
+#stage iframe{position:absolute;inset:0;pointer-events:none}#cover{z-index:2}#gear,#ssave,#prog,#sheet{z-index:10;pointer-events:auto}
 #poster.up{animation:up .2s ease-out}#poster.down{animation:down .2s ease-out}
 @keyframes up{from{transform:translateY(100%)}}@keyframes down{from{transform:translateY(-100%)}}
-
-#poster{transition:opacity .6s ease;opacity:0}
-#sui{position:absolute;inset:0;z-index:11;pointer-events:none;color:#fff;text-shadow:0 1px 4px #000}
-#sui button{pointer-events:auto;background:none;color:#fff;padding:0}
-#slogo{position:absolute;top:calc(14px + env(safe-area-inset-top));right:14px;font-weight:800;font-size:20px;direction:ltr}
-#slogo i{color:#f00;font-style:normal}
-#sactions{position:absolute;left:12px;bottom:26px;display:flex;flex-direction:column;align-items:center;gap:18px}
-#sactions button{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:13px;font-weight:700}
-#sactions svg{width:32px;height:32px;fill:#fff;filter:drop-shadow(0 1px 3px #000)}
-#smeta{position:absolute;right:14px;left:76px;bottom:22px;text-align:right}
-#smeta .chrow{display:flex;align-items:center;gap:8px;direction:rtl}
-#smeta img{width:34px;height:34px;border-radius:50%;object-fit:cover}
-#smeta b{font-size:15px}
-#stitle{margin-top:7px;font-size:15px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 </style></head><body>
 <div id="splash" aria-hidden="true"><div class="logo"><i></i><svg class="ring" viewBox="0 0 100 100"><circle cx="50" cy="57" r="27" fill="none" stroke="#fff" stroke-width="5"/><path d="M43 45v24l21-12z" fill="#fff"/></svg><svg class="kip" viewBox="0 0 100 100"><path d="M28 36Q50 6 72 36Q50 29 28 36Z" fill="#0a235a" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg></div><b dir="ltr">DatiTube</b></div>
 <p id="status"></p><main id="main"></main>
@@ -250,31 +236,22 @@ let kind="v",SP,ready=false,items=[],pos=0,cover,fx;
 const flash=t=>{fx.textContent=t;clearTimeout(fx.t);fx.t=setTimeout(()=>fx.textContent="",700)};
 let base=1,poster,badge;
 const still=v=>`url(${thumb(v)})`;
-let sbtn,sui,slike,stitle,schname,schimg;
+let sbtn;
 const markSave=()=>sbtn?.classList.toggle("on",!!items[pos]&&isSaved(items[pos]));
-
-const likes=store("likes",{});
-const fmtLike=n=>n==null?"":Intl.NumberFormat("he",{notation:"compact",maximumFractionDigits:1}).format(n);
-async function loadLike(v){if(!v||!key||v.id in likes)return;try{const j=await api("videos",{part:"statistics",id:[v.id,items[pos+1]?.id].filter(Boolean).join()});for(const i of j.items||[])likes[i.id]=+(i.statistics.likeCount||0);keep("likes",likes);if(items[pos]?.id==v.id)updateUI()}catch{}}
-function coverPoster(v){if(!poster||!v)return;poster.style.backgroundImage=still(v);poster.hidden=false;poster.style.opacity=1;clearTimeout(poster.t);poster.t=setTimeout(()=>{poster.style.opacity=0;setTimeout(()=>poster.hidden=true,650)},2400)}
-function updateUI(){const v=items[pos];if(!v||!sui)return;stitle.textContent=v.t;schname.textContent=name(v);schimg.src=channels.find(c=>c.id==v.c)?.img||"";slike.textContent=fmtLike(likes[v.id]);loadLike(v)}
-async function shareShort(){const v=items[pos];if(!v)return;const url="https://youtube.com/shorts/"+v.id;try{if(navigator.share)await navigator.share({title:v.t,url});else await navigator.clipboard.writeText(url)}catch{}}
 function mark(fast){badge.textContent=fast?"2×":base!=1?base+"×":""}
-// NX is a second player that actually plays the next Short muted behind the
-// current one, so it is buffered before the swipe. cueVideoById alone does
-// not download the video, which was the 1-2s black spinner between Shorts.
+// NX is a second player behind the main one, playing the next Short muted so it is buffered
 let NX,noSpare=false,swapTimer;
 const SHORT="&controls=0&fs=0&disablekb=1&iv_load_policy=3";
-const visible=(p,on)=>{const f=p.getIframe();f.style.position="absolute";f.style.inset="0";f.style.zIndex=on?1:0;f.style.opacity=on?1:.01;f.style.pointerEvents="none"};
+const visible=(p,on)=>{const f=p.getIframe();f.style.opacity=on?"1":"0.01";f.style.zIndex=on?"1":"0"};
 function load(n){
   if(n<0||n>=items.length||!ready)return;
   clearTimeout(swapTimer);
   if(n==pos+1&&NX?.ok&&NX.vid==items[n].id)return swap(n);
-  pos=n;coverPoster(items[n]);updateUI();SP.loadVideoById(items[n].id);SP.unMute();
+  pos=n;SP.loadVideoById(items[n].id);SP.unMute();
 }
 function swap(n){
-  const old=SP,next=NX;old.pauseVideo();old.mute();NX=old;NX.vid=items[pos].id;SP=next;pos=n;clearTimeout(next.t);
-  visible(old,false);visible(SP,true);SP.played=false;coverPoster(items[pos]);updateUI();SP.unMute();SP.playVideo();
+  const old=SP,next=NX;old.pauseVideo();NX=old;NX.vid=items[pos].id;SP=next;pos=n;
+  visible(old,false);visible(SP,true);SP.played=false;SP.unMute();SP.playVideo();
   // if the phone will not start it with sound, go back to the one-player way for this session
   swapTimer=setTimeout(()=>{
     if(tab!="s"||SP!=next||(!SP.isMuted()&&(SP.played||SP.getPlayerState()==3)))return;
@@ -282,14 +259,14 @@ function swap(n){
 }
 function prepare(){
   const v=items[pos+1];if(noSpare||!v||tab!="s")return;
-  if(!NX){const f=frame(v,"&autoplay=1&mute=1"+SHORT);cover.before(f);NX=shortPlayer(f);NX.vid=v.id;visible(NX,false)}
-  else if(NX.ok&&NX.vid!=v.id){NX.mute();NX.loadVideoById(v.id);NX.vid=v.id}
+  if(!NX){const f=frame(v,SHORT+"&autoplay=1&mute=1");f.style.opacity="0.01";f.style.zIndex="0";cover.before(f);NX=shortPlayer(f);NX.vid=v.id}
+  else if(NX.ok&&NX.vid!=v.id){NX.armed=false;NX.mute();NX.loadVideoById(v.id);NX.vid=v.id}
 }
 function shortPlayer(f){
   const p=new YT.Player(f,{events:{
     onReady:()=>{p.ok=true;if(p!==SP){p.mute();p.playVideo();return}ready=true;if(tab=="s"){p.unMute();p.playVideo()}},
     onStateChange:e=>{
-      if(p!==SP){if(e.data==1){p.mute();clearTimeout(p.t);p.t=setTimeout(()=>{if(p!==SP){p.pauseVideo();p.seekTo(0,true)}},2000)}return}
+      if(p!==SP){if(e.data==1&&!p.armed){p.armed=true;setTimeout(()=>{if(p!==SP&&p.getPlayerState()==1){p.pauseVideo();p.seekTo(0,true)}},2000)}return}
       if(tab!="s"){if(e.data==1)p.pauseVideo();return}
       const id=p.getVideoData().video_id;if(id&&id!=items[pos].id){p.loadVideoById(items[pos].id);return}
       // the cover goes on only after playback started, so iOS can get its first tap
@@ -328,15 +305,8 @@ function showShorts(){
   if(!items.length)items=fresh();if(!items.length){S.hidden=true;return}
   if(!items[pos])pos=0;const f=frame(items[pos],"&autoplay=1&controls=0&fs=0&disablekb=1&iv_load_policy=3");
   cover=el("div",{id:"cover",hidden:true});badge=el("div",{id:"badge"});sbtn=el("button",{id:"ssave",ariaLabel:"שמירה",onclick:()=>{toggleSave(items[pos]);markSave()}},icon("saved"));markSave();poster=el("div",{id:"poster",hidden:true});
-  slike=el("span");stitle=el("div",{id:"stitle"});schname=el("b");schimg=el("img",{alt:""});
-  sui=el("div",{id:"sui"},
-    el("div",{id:"slogo"},el("i",{textContent:"▶"})," Shorts"),
-    el("div",{id:"sactions"},
-      el("button",{ariaLabel:"לייק",innerHTML:'<svg viewBox="0 0 24 24"><path d="M2 21h4V9H2zM23 10c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06L14.17 1 7.59 7.59C7.22 7.95 7 8.45 7 9v10c0 1.1.9 2 2 2h9c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73z"/></svg>'},slike),
-      el("button",{ariaLabel:"שיתוף",onclick:shareShort,innerHTML:'<svg viewBox="0 0 24 24"><path d="M14 9V5l7 7-7 7v-4.1c-5 0-8.5 1.6-11 5.1 1-5 4-10 11-11z"/></svg>'},el("span",{textContent:"שיתוף"}))),
-    el("div",{id:"smeta"},el("div",{className:"chrow"},schimg,schname),stitle));
-  S.append(el("div",{id:"stage"},f,poster,cover,badge),sui,el("button",{id:"gear",textContent:"⋮",ariaLabel:"עוד",onclick:settings}),sbtn,progress());gestures(cover);coverPoster(items[pos]);updateUI();
-  whenYT(()=>{SP=shortPlayer(f);visible(SP,true)});
+  S.append(el("div",{id:"stage"},f,poster,cover,badge),el("button",{id:"gear",textContent:"⋮",ariaLabel:"עוד",onclick:settings}),sbtn,progress());gestures(cover);
+  whenYT(()=>SP=shortPlayer(f));
 }
 function gestures(c){
   let x,y,hold,fast=false,flipped=false,down=false;
