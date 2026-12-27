@@ -251,7 +251,7 @@ function load(n){
 }
 function swap(n){
   const old=SP,next=NX;old.pauseVideo();old.buffered=false;NX=old;NX.vid=items[pos].id;SP=next;pos=n;
-  visible(old,false);visible(SP,true);SP.buffered=false;SP.unMute();if(SP.getPlayerState()!=1)SP.playVideo();SP.played=SP.getPlayerState()==1;markSave();see(items[pos]);cover.hidden=false;if(base!=1)SP.setPlaybackRate(base);mark();setTimeout(prepare,400);
+  visible(old,false);visible(SP,true);SP.buffered=false;SP.unMute();SP.setPlaybackRate(base);if(SP.getPlayerState()!=1)SP.playVideo();SP.played=SP.getPlayerState()==1;markSave();see(items[pos]);cover.hidden=false;mark();setTimeout(prepare,400);
   // if the phone will not start it with sound, go back to the one-player way for this session
   swapTimer=setTimeout(()=>{
     if(tab!="s"||SP!=next||(!SP.isMuted()&&(SP.played||SP.getPlayerState()==3)))return;
@@ -267,7 +267,10 @@ function shortPlayer(f){
   const p=new YT.Player(f,{events:{
     onReady:()=>{p.ok=true;if(p!==SP){p.mute();p.playVideo();return}ready=true;if(tab=="s"){p.unMute();p.playVideo()}},
     onStateChange:e=>{
-      if(p!==SP){if(e.data==0){p.seekTo(0,true);p.playVideo()}return}
+      // spare plays muted at 0.25x behind the current Short: it buffers, its
+      // YouTube title/share overlay auto-hides while hidden, and it stays near
+      // the start without any seek (a seek re-shows that overlay for ~3s)
+      if(p!==SP){if(e.data==0){p.seekTo(0,true);p.playVideo()}else if(e.data==1){p.mute();if(p.getPlaybackRate()!=0.25)p.setPlaybackRate(0.25)}return}
       if(tab!="s"){if(e.data==1)p.pauseVideo();return}
       const id=p.getVideoData().video_id;if(id&&id!=items[pos].id){p.loadVideoById(items[pos].id);return}
       // the cover goes on only after playback started, so iOS can get its first tap
@@ -315,7 +318,7 @@ function gestures(c){
   const end=()=>{down=false;clearTimeout(hold);stage().style.transform="";if(fast){SP.setPlaybackRate(base);mark()}};
   c.oncontextmenu=e=>e.preventDefault();
   c.onpointerdown=e=>{x=e.clientX;y=e.clientY;down=true;fast=flipped=false;c.setPointerCapture(e.pointerId);$("#sheet")?.remove();
-    hold=setTimeout(()=>{fast=true;SP.setPlaybackRate(2);mark(true)},400);if(NX?.ok&&NX.vid==items[pos+1]?.id){NX.mute();NX.seekTo(0,true);if(NX.getPlayerState()!=1)NX.playVideo()}};
+    hold=setTimeout(()=>{fast=true;SP.setPlaybackRate(2);mark(true)},400)};
   c.onpointermove=e=>{if(!down)return;const dx=e.clientX-x,dy=e.clientY-y;
     if(fast){if(dy>60&&!flipped){flipped=true;base=base==2?1:2;badge.textContent=base==2?"2× ננעל":"חזרה ל-1×"}return}
     if(Math.hypot(dx,dy)>12){clearTimeout(hold);stage().style.transform=Math.abs(dy)>Math.abs(dx)?`translateY(${dy}px)`:`translateX(${Math.max(dx,0)}px)`}};
