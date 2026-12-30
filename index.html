@@ -32,7 +32,7 @@ nav .on{color:var(--fg)}nav svg{width:24px;height:24px;fill:none;stroke:currentC
 #cover{position:absolute;inset:0;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 #fx{position:absolute;inset:0;display:grid;place-items:center;font-size:72px;pointer-events:none;text-shadow:0 2px 8px #000}
 #badge{z-index:11;position:absolute;top:calc(env(safe-area-inset-top) + 8px);inset-inline:0;margin:auto;width:max-content;background:#0009;color:#fff;border-radius:14px;padding:3px 10px;font-size:13px;pointer-events:none}
-#badge:empty{display:none}#poster{position:absolute;inset:0;background:#000 center/cover no-repeat;pointer-events:none}
+#badge:empty{display:none}#poster{position:absolute;inset:0;background:#000 center/cover no-repeat;pointer-events:none;opacity:1;transition:opacity .14s linear}#poster.hide{opacity:0}
 #gear{position:absolute;bottom:90px;right:10px;border-radius:50%;width:44px;height:44px;padding:0;background:#0009;color:#fff;font-size:22px}
 #sheet{position:absolute;bottom:0;inset-inline:0;background:var(--card);color:var(--fg);border-radius:16px 16px 0 0;padding:12px}
 #sheet button{display:block;width:100%;text-align:start;background:none}
@@ -105,7 +105,7 @@ html.lock,html.lock body{overflow:hidden}::-webkit-scrollbar{display:none}#rest{
 .sw{position:sticky;top:env(safe-area-inset-top);z-index:1}.sw .search{position:static;padding-left:46px}
 .sw button{position:absolute;left:4px;top:50%;transform:translateY(-50%);background:none;padding:8px 12px}
 input[type=search]::-webkit-search-cancel-button{display:none}
-#stage{overflow:hidden}#stage iframe{position:absolute;inset:0;pointer-events:none}#poster{z-index:1;opacity:1}#vt{position:fixed;top:calc(env(safe-area-inset-top) + 6px);right:6px;z-index:12;background:#0007;color:#fff;font:700 11px -apple-system,sans-serif;padding:2px 6px;border-radius:6px;pointer-events:none;opacity:.75}#ssearch{position:absolute;top:calc(108px + env(safe-area-inset-top));left:8px;right:auto;bottom:auto;width:44px;height:44px;padding:11px;border-radius:50%;background:#0009;color:#fff;z-index:10}#smodal{position:fixed;inset:0;background:#000a;z-index:14;display:grid;place-items:center;padding:20px}#smodal>div{background:var(--bg);color:var(--fg);border-radius:18px;padding:16px;width:100%;max-height:70dvh;overflow:auto}#ssearch svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2}#cover{z-index:2}#gear,#ssave,#prog,#sheet{z-index:10;pointer-events:auto}#sbar{position:fixed;top:0;left:0;right:0;z-index:13;display:flex;align-items:center;gap:6px;padding:calc(env(safe-area-inset-top) + 6px) 8px 6px;background:#0f0f0f}#sbar input{flex:1;height:38px;border:0;border-radius:19px;background:#212121;color:#fff;font:16px -apple-system,sans-serif;padding:0 14px;outline:none;min-width:0}#sback{width:38px;height:38px;border:0;border-radius:50%;background:transparent;color:#fff;padding:8px;flex:0 0 auto}#sback svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2}#slist{position:fixed;top:calc(env(safe-area-inset-top) + 52px);left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 56px);background:var(--bg);z-index:12;overflow:auto;display:grid;grid-template-columns:1fr 1fr;gap:10px 8px;padding:10px 8px;align-content:start}.scard{display:flex;flex-direction:column;min-width:0}.sthumb{width:100%;aspect-ratio:9/16;object-fit:cover;border-radius:10px;background:#0001;display:block}.smeta{flex:1;min-width:0}.stitle{font:600 13px/1.3 -apple-system,sans-serif;color:var(--fg);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;padding:6px 2px 0}.schan{font:12px/1.4 -apple-system,sans-serif;color:#888;padding:2px 2px 0}
+#stage{overflow:hidden}#stage iframe{position:absolute;inset:0;pointer-events:none}#poster{z-index:2;opacity:1}#ssearch{position:absolute;top:calc(108px + env(safe-area-inset-top));left:8px;right:auto;bottom:auto;width:44px;height:44px;padding:11px;border-radius:50%;background:#0009;color:#fff;z-index:10}#smodal{position:fixed;inset:0;background:#000a;z-index:14;display:grid;place-items:center;padding:20px}#smodal>div{background:var(--bg);color:var(--fg);border-radius:18px;padding:16px;width:100%;max-height:70dvh;overflow:auto}#ssearch svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2}#cover{z-index:3}#gear,#ssave,#prog,#sheet{z-index:10;pointer-events:auto}#sbar{position:fixed;top:0;left:0;right:0;z-index:13;display:flex;align-items:center;gap:6px;padding:calc(env(safe-area-inset-top) + 6px) 8px 6px;background:#0f0f0f}#sbar input{flex:1;height:38px;border:0;border-radius:19px;background:#212121;color:#fff;font:16px -apple-system,sans-serif;padding:0 14px;outline:none;min-width:0}#sback{width:38px;height:38px;border:0;border-radius:50%;background:transparent;color:#fff;padding:8px;flex:0 0 auto}#sback svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2}#slist{position:fixed;top:calc(env(safe-area-inset-top) + 52px);left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 56px);background:var(--bg);z-index:12;overflow:auto;display:grid;grid-template-columns:1fr 1fr;gap:10px 8px;padding:10px 8px;align-content:start}.scard{display:flex;flex-direction:column;min-width:0}.sthumb{width:100%;aspect-ratio:9/16;object-fit:cover;border-radius:10px;background:#0001;display:block}.smeta{flex:1;min-width:0}.stitle{font:600 13px/1.3 -apple-system,sans-serif;color:var(--fg);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;padding:6px 2px 0}.schan{font:12px/1.4 -apple-system,sans-serif;color:#888;padding:2px 2px 0}
 #poster.up{animation:up .2s ease-out}#poster.down{animation:down .2s ease-out}
 @keyframes up{from{transform:translateY(100%)}}@keyframes down{from{transform:translateY(-100%)}}
 </style></head><body>
@@ -114,6 +114,7 @@ input[type=search]::-webkit-search-cancel-button{display:none}
 <div id="player" hidden></div><div id="shorts" hidden></div>
 <nav></nav>
 <script>
+/* DatiTube build 3 - 2026-12-30 (from 2g: no version tag, cover-on-load, hide-before-pause) */
 const DEFAULTS="haravshaked AlHamashmaut anafeam haravbenporat HaravSnirGueta Rabbirephaelabouhatseira ravmeireliyahu Haravyosefdeloya RabbiEyalAmrami Rega_Shel_Chochma MyTORAH LetanegB haravassi Haravrefael dorestzion TiferetHatorah HaravOvadiaYosef RabbiRosenblum Micha.Stocks".split(" ");
 const $=s=>document.querySelector(s);
 const dec=s=>{const t=document.createElement("textarea");t.innerHTML=String(s==null?"":s);return t.value};
@@ -241,8 +242,9 @@ const still=v=>`url(${thumb(v)})`;
 let sbtn;
 const markSave=()=>sbtn?.classList.toggle("on",!!items[pos]&&isSaved(items[pos]));
 function mark(fast){badge.textContent=fast?"2×":base!=1?base+"×":""}
-// NX is a second player behind the main one, playing the next Short muted so it is buffered
-let NX,noSpare=false,swapTimer;
+// NX and NX2 are hidden players behind the main one: the next Short and the one after it,
+// playing muted so both are already buffered. Three players total, never more.
+let NX,NX2,noSpare=false,swapTimer;const pool=[];
 // the spare keeps playing muted so it is always buffered AND never sits paused,
 // because a paused YouTube embed shows its title bar and share button
 const TQ=new Map();
@@ -256,13 +258,17 @@ function thumbOf(v){
     im.onerror=()=>n(i+1);im.src=u[i]})(0);
   return""}
 function preloadThumbs(){for(let i=pos+1;i<=pos+4;i++)if(items[i])thumbOf(items[i])}
+let posterFade,posterGuard;
 function showPoster(v){
   if(!poster||!v)return;
   poster.dataset.id=v.id;
   const t=thumbOf(v);
   poster.style.backgroundImage=t?`url("${t}")`:"none";
-  poster.hidden=false}
-function fadePoster(){if(poster)poster.hidden=true}
+  poster.hidden=false;poster.classList.remove("hide")}
+function fadePoster(){if(!poster||poster.hidden)return;poster.classList.add("hide");
+  clearTimeout(posterFade);posterFade=setTimeout(()=>{poster.hidden=true;poster.classList.remove("hide")},160)}
+// failsafe: if playback never starts, drop the cover so the player can be tapped
+function posterWatch(tok){clearTimeout(posterGuard);posterGuard=setTimeout(()=>{if(tok===loadTok&&!started)fadePoster()},4000)}
 function rewind(p){try{p.seekTo(0,true)}catch{}}
 const SHORT="&controls=0&fs=0&disablekb=1&iv_load_policy=3";
 const visible=(p,on)=>{const f=p.getIframe();f.style.opacity=on?"1":"0.01";f.style.zIndex=on?"1":"0"};
@@ -276,7 +282,7 @@ function load(n){
   }
   // no ready spare (backwards swipe, or the spare failed): cover the load with the thumbnail
   started=false;const tok=++loadTok;
-  setTimeout(()=>{if(tok===loadTok&&!started)showPoster(v)},500);
+  showPoster(v);posterWatch(tok);
   setTimeout(preloadThumbs,0);
   pos=n;wantId=v.id;SP.loadVideoById(v.id);SP.unMute();setTimeout(prepare,0);
 }
@@ -285,28 +291,43 @@ function swapWhenReady(n,tries){
   if(n!=pos+1||!NX||NX.vid!=items[n]?.id)return;
   if(sparePlaying())return swap(n);
   if(tries>16){const v=items[n];started=false;const tok=++loadTok;
-    setTimeout(()=>{if(tok===loadTok&&!started)showPoster(v)},300);
+    showPoster(v);posterWatch(tok);
     pos=n;wantId=v.id;SP.loadVideoById(v.id);SP.unMute();setTimeout(prepare,0);return}
   showPoster(items[n]);
   setTimeout(()=>swapWhenReady(n,tries+1),50);
 }
 function swap(n){
-  const old=SP,next=NX;old.pauseVideo();NX=old;NX.vid=items[pos].id;SP=next;pos=n;wantId=items[n].id;
+  const old=SP,next=NX,third=NX2;
+  visible(old,false);            // hide before pausing: a paused embed draws its play button
+  old.pauseVideo();
+  NX=third;NX2=old;              // the player we just left becomes the far spare
+  old.vid=items[pos].id;SP=next;pos=n;wantId=items[n].id;
   clearTimeout(next.rewind);
   let playing=false;try{playing=next.getPlayerState()==1;if(next.getCurrentTime()>2.5)rewind(next)}catch{rewind(next)}
   if(next.getPlayerState&&next.getPlayerState()!=1)next.playVideo();
   if(playing)setTimeout(()=>{try{if(SP===next)next.unMute()}catch{}},120);else next.unMute();
-  visible(old,false);visible(SP,true);started=true;fadePoster();preloadThumbs();setTimeout(prepare,0);
+  visible(SP,true);started=true;fadePoster();preloadThumbs();setTimeout(prepare,0);
   // if the phone will not start it with sound, go back to the one-player way for this session
   swapTimer=setTimeout(()=>{
     const g2=SP.getPlayerState();if(tab!="s"||SP!=next||(!SP.isMuted()&&(SP.played||g2==1||g2==3)))return;
-    noSpare=true;SP=old;NX=null;visible(old,true);next.destroy();SP.loadVideoById(items[pos].id);SP.unMute()},3000);
+    noSpare=true;const bad=SP;SP=old;NX=NX2=null;pool.length=0;pool.push(old);visible(old,true);
+    try{bad.destroy()}catch{};try{third&&third!==bad&&third.destroy()}catch{};
+    SP.loadVideoById(items[pos].id);SP.unMute()},3000);
+}
+function spareFor(cur,v){          // create one hidden player, or point an existing one at v
+  if(!v)return cur;
+  if(!cur){
+    if(pool.length>=3)return null;
+    const f=frame(v,SHORT+"&autoplay=1&mute=1");f.style.opacity="0.01";f.style.zIndex="0";cover.before(f);
+    cur=shortPlayer(f);cur.vid=v.id;return cur}
+  if(cur.ok&&cur.vid!=v.id){cur.mute();cur.loadVideoById(v.id);cur.vid=v.id}
+  return cur
 }
 function prepare(){
-  const v=items[pos+1];preloadThumbs();
-  if(noSpare||!v||tab!="s")return;
-  if(!NX){const f=frame(v,SHORT+"&autoplay=1&mute=1");f.style.opacity="0.01";f.style.zIndex="0";cover.before(f);NX=shortPlayer(f);NX.vid=v.id}
-  else if(NX.ok&&NX.vid!=v.id){NX.mute();NX.loadVideoById(v.id);NX.vid=v.id}
+  preloadThumbs();
+  if(noSpare||tab!="s"||!items[pos+1])return;
+  NX=spareFor(NX,items[pos+1]);
+  NX2=spareFor(NX2,items[pos+2]);   // one more Short ready behind the first
 }
 function shortPlayer(f){
   const p=new YT.Player(f,{events:{
@@ -324,7 +345,7 @@ function shortPlayer(f){
       if(e.data==0){p.seekTo(0);p.playVideo()}},
     onApiChange:()=>noCaptions(p),
     onError:()=>{if(p===SP)load(pos+1)}}});
-  return p
+  pool.push(p);return p
 }
 let rank=new Map(),order="mix",away=0;
 const r=v=>{if(!rank.has(v.id))rank.set(v.id,Math.random()+(seen.has(v.id)?1:0));return rank.get(v.id)};
@@ -364,7 +385,7 @@ function showResults(res){
     if(st)st.hidden=false;
     if(ready&&SP&&SP.loadVideoById){
       wantId=v.id;SP.loadVideoById(v.id);SP.unMute();started=true;markSave();showPoster(v);setTimeout(prepare,0);
-    }else{$("#shorts").replaceChildren();ready=false;SP=NX=null;tab="s";render()}
+    }else{$("#shorts").replaceChildren();ready=false;SP=NX=NX2=null;pool.length=0;tab="s";render()}
   }},
     el("img",{className:"sthumb",src:thumb(v),alt:""}),
     el("div",{className:"stitle",textContent:dec(v.t)}),el("div",{className:"schan",textContent:name(v)})));
@@ -372,7 +393,7 @@ function showResults(res){
 }
 function resetFeed(){
   items=[];pos=0;
-  $("#shorts").replaceChildren();ready=false;SP=NX=null;
+  $("#shorts").replaceChildren();ready=false;SP=NX=NX2=null;pool.length=0;
   tab="s";render();
 }
 function openAt(all,i){closeVideo();items=all;pos=i;tab="s";render();load(i)}
@@ -399,7 +420,7 @@ function showShorts(){
   if(!items.length)items=fresh();if(!items.length){S.hidden=true;return}
   if(!items[pos])pos=0;const f=frame(items[pos],SHORT);
   cover=el("div",{id:"cover"});badge=el("div",{id:"badge"});sbtn=el("button",{id:"ssave",ariaLabel:"שמירה",onclick:()=>{toggleSave(items[pos]);markSave()}},icon("saved"));markSave();poster=el("div",{id:"poster",hidden:true});
-  S.append(el("div",{id:"stage"},f,poster,cover,badge),el("div",{id:"vt",textContent:"2g"}),
+  S.append(el("div",{id:"stage"},f,poster,cover,badge),
     el("button",{id:"ssearch",ariaLabel:"חיפוש Shorts",onclick:sbarOpen},icon("search")),el("button",{id:"gear",textContent:"⋮",ariaLabel:"עוד",onclick:settings}),sbtn,progress());gestures(cover);
   whenYT(()=>SP=shortPlayer(f));
 }
@@ -462,7 +483,7 @@ function render(){
     const k=el("input",{placeholder:"מפתח YouTube API",value:key,dir:"ltr",type:"password"});
     document.body.append(el("div",{id:"modal"},el("div",{},el("button",{textContent:"סגור",onclick:()=>{manage=false;$("#modal").remove()}}),k,el("button",{textContent:"שמור מפתח",onclick:()=>{if(!k.value.trim())return alert("השדה ריק");key=k.value.trim();keep("apiKey",key);manage=false;render();sync()}}),inp,
       el("button",{className:"go",textContent:"הוסף ערוץ",onclick:async()=>{if(!key)return alert("קודם שומרים מפתח");try{await add(inp.value);render();sync()}catch(e){alert(e.message)}}}),
-      ...channels.map(c=>el("div",{className:"row"},avatar(c.id),el("span",{style:"flex:1",textContent:c.name,onclick:()=>openChannel(c.id)}),el("button",{textContent:"הסר",onclick:()=>{if(!confirm("להסיר את "+c.name+"?"))return;channels=channels.filter(x=>x!=c);keep("channels",channels);$("#shorts").replaceChildren();ready=false;SP=NX=null;items=[];pos=0;render()}}))))));return}
+      ...channels.map(c=>el("div",{className:"row"},avatar(c.id),el("span",{style:"flex:1",textContent:c.name,onclick:()=>openChannel(c.id)}),el("button",{textContent:"הסר",onclick:()=>{if(!confirm("להסיר את "+c.name+"?"))return;channels=channels.filter(x=>x!=c);keep("channels",channels);$("#shorts").replaceChildren();ready=false;SP=NX=NX2=null;pool.length=0;items=[];pos=0;render()}}))))));return}
   const out=el("div");
   if(!filter)kind="v";
   const fill=()=>{
