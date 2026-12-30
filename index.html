@@ -235,7 +235,7 @@ function play(v){
     if(e.data==0)box.append(el("button",{className:"end",textContent:"נגן שוב",onclick:()=>{p.seekTo(0);p.playVideo()}}))}}})})
 }
 // one Shorts player for the whole session, so sound stays allowed after it first starts
-let kind="v",SP,ready=false,started=false,items=[],pos=0,cover,fx,wantId="",loadTok=0;
+let kind="v",SP,ready=false,started=false,items=[],pos=0,cover,fx,wantId="",loadTok=0,userPaused=false;
 const flash=t=>{fx.textContent=t;clearTimeout(fx.t);fx.t=setTimeout(()=>fx.textContent="",700)};
 let base=1,poster,badge;
 const still=v=>`url(${thumb(v)})`;
@@ -252,10 +252,13 @@ function thumbOf(v){
   if(!v)return"";
   if(TQ.has(v.id))return TQ.get(v.id);
   TQ.set(v.id,"");
-  const u=[`https://i.ytimg.com/vi/${v.id}/oar2.jpg`,`https://i.ytimg.com/vi/${v.id}/hq720.jpg`,`https://i.ytimg.com/vi/${v.id}/hqdefault.jpg`];
-  (function n(i){if(i>=u.length)return;const im=new Image();
-    im.onload=()=>{TQ.set(v.id,u[i]);if(poster&&poster.dataset.id==v.id)poster.style.backgroundImage=`url("${u[i]}")`};
-    im.onerror=()=>n(i+1);im.src=u[i]})(0);
+  const u=[`https://i.ytimg.com/vi/${v.id}/hqdefault.jpg`,`https://i.ytimg.com/vi/${v.id}/oar2.jpg`,`https://i.ytimg.com/vi/${v.id}/hq720.jpg`];
+  // hqdefault exists for every video and loads fastest, so the cover is never blank;
+  // the portrait variants replace it if and when they arrive
+  u.forEach((src,i)=>{const im=new Image();
+    im.onload=()=>{const cur=TQ.get(v.id);if(i&&cur&&!cur.includes("hqdefault"))return;
+      TQ.set(v.id,src);if(poster&&poster.dataset.id==v.id)poster.style.backgroundImage=`url("${src}")`};
+    im.src=src});
   return""}
 function preloadThumbs(){for(let i=pos+1;i<=pos+4;i++)if(items[i])thumbOf(items[i])}
 let posterFade,posterGuard;
@@ -306,7 +309,11 @@ function swap(n){
   let playing=false;try{playing=next.getPlayerState()==1;if(next.getCurrentTime()>2.5)rewind(next)}catch{rewind(next)}
   if(next.getPlayerState&&next.getPlayerState()!=1)next.playVideo();
   if(playing)setTimeout(()=>{try{if(SP===next)next.unMute()}catch{}},120);else next.unMute();
-  visible(SP,true);started=true;fadePoster();preloadThumbs();setTimeout(prepare,0);
+  visible(SP,true);started=playing;
+  // only uncover a player that is actually running: on the phone a swapped-in player can still be
+  // buffering, paused or re-drawing its own loading screen, and that is what showed through
+  if(playing)fadePoster();else{showPoster(items[n]);watchSwap(n)}
+  preloadThumbs();setTimeout(prepare,0);
   // if the phone will not start it with sound, go back to the one-player way for this session
   swapTimer=setTimeout(()=>{
     const g2=SP.getPlayerState();if(tab!="s"||SP!=next||(!SP.isMuted()&&(SP.played||g2==1||g2==3)))return;
@@ -322,6 +329,19 @@ function spareFor(cur,v){          // create one hidden player, or point an exis
     cur=shortPlayer(f);cur.vid=v.id;return cur}
   if(cur.ok&&cur.vid!=v.id){cur.mute();cur.loadVideoById(v.id);cur.vid=v.id}
   return cur
+}
+function watchSwap(n){                 // the player we just showed is not playing yet
+  const p=SP;clearTimeout(swapTimer);
+  swapTimer=setTimeout(()=>{
+    if(tab!="s"||SP!==p)return;
+    let st=-1;try{st=p.getPlayerState()}catch{}
+    if(st==1||st==3)return;            // playing, or buffering behind the cover
+    // still not running: load this Short into the visible player the old way, behind the cover
+    showPoster(items[n]);p.loadVideoById(items[n].id);p.unMute();posterWatch(loadTok);
+    swapTimer=setTimeout(()=>{
+      if(tab!="s"||SP!==p)return;let s2=-1;try{s2=p.getPlayerState()}catch{}
+      if(s2==1||s2==3)return;noSpare=true},2000);
+  },450);
 }
 function prepare(){
   preloadThumbs();
@@ -339,6 +359,9 @@ function shortPlayer(f){
         if(e.data==0)rewind(p);
         return}
       if(tab!="s"){if(e.data==1)p.pauseVideo();return}
+      if(e.data==2&&started&&!userPaused&&tab=="s"&&p.getIframe().style.opacity=="1"){
+        // paused without him asking: the phone or the embed did it, so ask it to play once
+        setTimeout(()=>{try{if(SP===p&&!userPaused&&p.getPlayerState()==2)p.playVideo()}catch{}},300)}
       if(e.data==1){const id=p.getVideoData().video_id;if(id&&id!=items[pos].id&&id!=wantId)return p.loadVideoById(items[pos].id)}
       // the cover goes on only after playback started, so iOS can get its first tap
       if(e.data==1){startSync();p.played=true;started=true;fadePoster();markSave();see(items[pos]);cover.hidden=false;if(base!=1)p.setPlaybackRate(base);mark();noCaptions(p);setTimeout(prepare,300)}
@@ -440,7 +463,8 @@ function gestures(c){
     if(dx>70&&dx>Math.abs(dy))return openChannel(items[pos].c);
     if(dx<-70&&-dx>Math.abs(dy))return back();
     if(Math.abs(dy)>50)return load(pos+(dy<0?1:-1));
-    if(Math.hypot(dx,dy)<12){if(!started){started=true;SP?.unMute();SP?.playVideo()}else SP.getPlayerState()==1?SP.pauseVideo():SP.playVideo()}};
+    if(Math.hypot(dx,dy)<12){if(!started){userPaused=false;started=true;SP?.unMute();SP?.playVideo()}
+      else if(SP.getPlayerState()==1){userPaused=true;SP.pauseVideo()}else{userPaused=false;SP.playVideo()}}};
 }
 document.addEventListener("gesturestart",e=>e.preventDefault());
 const avatar=id=>el("img",{className:"av",alt:"",src:channels.find(c=>c.id==id)?.img||""});
