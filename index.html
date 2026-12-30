@@ -50,7 +50,7 @@ nav .on{color:var(--fg)}nav svg{width:24px;height:24px;fill:none;stroke:currentC
 #player.mini .box iframe{position:absolute;top:0;left:0;width:320px;height:180px;transform:scale(.4);transform-origin:0 0}
 :root{--bg:#fff;--card:#f0f2f5}@media(prefers-color-scheme:dark){:root{--bg:#0f0f0f;--card:#222}}
 nav{background:var(--bg);border-top:1px solid var(--card)}nav .on svg{fill:currentColor;fill-rule:evenodd;stroke-width:1.5}
-header{display:flex;align-items:center;gap:8px;padding:10px 0;font-size:20px;font-weight:800;letter-spacing:-.5px}header img{width:28px;height:28px;border-radius:7px}
+header{display:flex;align-items:center;justify-content:center;gap:8px;padding:10px 0;font-size:20px;font-weight:800;letter-spacing:-.5px}header img{width:28px;height:28px;border-radius:7px}
 .search{background:var(--card)}.go{border-radius:20px}
 .th{position:relative}.seen{position:absolute;bottom:6px;left:6px;background:#000c;color:#fff;font-size:12px;border-radius:4px;padding:2px 6px}
 .info>div{flex:1}.info .mark{background:none;padding:0 4px;align-self:start}.mark svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8}.mark.on svg{fill:var(--ac);stroke:var(--ac)}
@@ -68,7 +68,7 @@ img.av[src=""]{visibility:hidden}
 #ssave{top:calc(8px + env(safe-area-inset-top));bottom:auto;left:60px;right:auto;width:44px;height:44px;padding:10px}
 #prog{position:absolute;bottom:0;left:0;right:0;height:18px;direction:ltr;touch-action:none;display:flex;align-items:flex-end;background:none}
 #prog:before{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:#fff4}#prog i{position:relative;height:3px;width:0;background:#f00}
-.dur{position:absolute;bottom:6px;left:6px;background:#000c;color:#fff;font-size:12px;font-weight:700;border-radius:4px;padding:2px 6px;direction:ltr}.dur:empty{display:none}.seen{left:auto;right:6px}
+.dur{position:absolute;bottom:6px;right:6px;background:#000c;color:#fff;font-size:12px;font-weight:700;border-radius:4px;padding:2px 6px;direction:ltr}.dur:empty{display:none}.seen{left:6px;right:auto}
 html.lock,html.lock body{overflow:hidden}::-webkit-scrollbar{display:none}#rest{overscroll-behavior:contain;scrollbar-width:none}
 #player.mini .grow{touch-action:none}.mc,.unland{display:none}
 #player.mini .mc{display:flex;position:absolute;bottom:0;left:0;right:0;z-index:3;justify-content:space-around;direction:ltr}
@@ -161,7 +161,7 @@ async function sync(){
       pending=pending.filter(x=>x!=h);keep("pending",pending)}
     for(const [i,c] of channels.entries()){$("#status").textContent=`טוען ${i+1}/${channels.length}: ${c.name}`;
       for(const k of ["UULF","UUSH","UULV"])await syncList(c,k);if(tab=="v"&&document.activeElement.tagName!="INPUT")render()}
-    await avatars();
+    await avatars();prefetchDurations();
     $("#status").textContent="";
   }catch(e){$("#status").textContent="שגיאה: "+e.message}
   busy=false;if(document.activeElement.tagName!="INPUT")render();
@@ -475,10 +475,26 @@ function duration(id){
   if(!(id in durs)){want.add(id);clearTimeout(durTimer);durTimer=setTimeout(loadDurations,100)}
   const e=el("span",{className:"dur",textContent:durs[id]||""});e.dataset.id=id;return e
 }
+let dursBusy=false,dursRetry;
 async function loadDurations(){
-  while(want.size&&key){const ids=[...want].slice(0,50);ids.forEach(i=>want.delete(i));
-    try{for(const i of (await api("videos",{part:"contentDetails",id:ids.join()})).items){durs[i.id]=clock(i.contentDetails.duration);
-      document.querySelectorAll(`.dur[data-id="${i.id}"]`).forEach(e=>e.textContent=durs[i.id])}keep("durs",durs)}catch{return}}
+  if(dursBusy)return;dursBusy=true;
+  try{
+    while(want.size&&key){
+      const ids=[...want].slice(0,50);
+      let j;
+      try{j=await api("videos",{part:"contentDetails",id:ids.join()})}
+      catch(e){                                   // network or quota: keep the ids and try again
+        clearTimeout(dursRetry);dursRetry=setTimeout(()=>{if(want.size)loadDurations()},4000);return}
+      for(const i of j.items||[]){durs[i.id]=clock(i.contentDetails.duration);
+        document.querySelectorAll(`.dur[data-id="${i.id}"]`).forEach(e=>e.textContent=durs[i.id])}
+      ids.forEach(i=>want.delete(i));keep("durs",durs)
+    }
+  }finally{dursBusy=false}
+}
+// fill the duration cache for everything already synced, so a badge is there the moment a card draws
+function prefetchDurations(){
+  for(const k in data)for(const v of data[k]||[])if(!(v.id in durs))want.add(v.id);
+  clearTimeout(durTimer);durTimer=setTimeout(loadDurations,60);
 }
 const rtf=new Intl.RelativeTimeFormat("he",{numeric:"always"});
 function ago(d){const sec=Math.max(0,(Date.now()-new Date(d))/1000);
