@@ -114,7 +114,7 @@ input[type=search]::-webkit-search-cancel-button{display:none}
 <div id="player" hidden></div><div id="shorts" hidden></div>
 <nav></nav>
 <script>
-/* DatiTube build 3 - 2026-12-30 (from 2g: no version tag, cover-on-load, hide-before-pause) */
+/* DatiTube build 7 - 2026-12-31 (build 6 + the swap never seeks or reloads the player it shows: the seek was what froze the picture and raised YouTube's centre pause button) */
 const DEFAULTS="haravshaked AlHamashmaut anafeam haravbenporat HaravSnirGueta Rabbirephaelabouhatseira ravmeireliyahu Haravyosefdeloya RabbiEyalAmrami Rega_Shel_Chochma MyTORAH LetanegB haravassi Haravrefael dorestzion TiferetHatorah HaravOvadiaYosef RabbiRosenblum Micha.Stocks".split(" ");
 const $=s=>document.querySelector(s);
 const dec=s=>{const t=document.createElement("textarea");t.innerHTML=String(s==null?"":s);return t.value};
@@ -256,11 +256,11 @@ const still=v=>`url(${thumb(v)})`;
 let sbtn;
 const markSave=()=>sbtn?.classList.toggle("on",!!items[pos]&&isSaved(items[pos]));
 function mark(fast){badge.textContent=fast?"2×":base!=1?base+"×":""}
-// NX and NX2 are hidden players behind the main one: the next Short and the one after it,
-// playing muted so both are already buffered. Three players total, never more.
-let NX,NX2,noSpare=false,swapTimer;const pool=[];
+// ONE visible Shorts player plus ONE hidden spare that is already playing the next Short.
+// Two players, never three: three video decoders at once is what made the picture stall on the phone.
+let NX=null,swapTimer,fallbackTimer;const pool=[];
 // the spare keeps playing muted so it is always buffered AND never sits paused,
-// because a paused YouTube embed shows its title bar and share button
+// because a paused YouTube embed shows its play button, title bar and share button
 const TQ=new Map();
 function thumbOf(v){
   if(!v)return"";
@@ -274,8 +274,8 @@ function thumbOf(v){
       TQ.set(v.id,src);if(poster&&poster.dataset.id==v.id)poster.style.backgroundImage=`url("${src}")`};
     im.src=src});
   return""}
-function preloadThumbs(){for(let i=pos+1;i<=pos+4;i++)if(items[i])thumbOf(items[i])}
-let posterFade,posterGuard;
+function preloadThumbs(){for(let i=pos+1;i<=pos+3;i++)if(items[i])thumbOf(items[i])}
+let posterFade,posterGuard,playT;
 function showPoster(v){
   if(!poster||!v)return;
   poster.dataset.id=v.id;
@@ -291,85 +291,90 @@ const SHORT="&controls=0&fs=0&disablekb=1&iv_load_policy=3";
 const visible=(p,on)=>{const f=p.getIframe();f.style.opacity=on?"1":"0.01";f.style.zIndex=on?"1":"0"};
 function load(n){
   if(n<0||n>=items.length||!ready)return;
-  clearTimeout(swapTimer);
+  clearTimeout(swapTimer);clearTimeout(fallbackTimer);
   const v=items[n];if(!v)return;
-  if(n==pos+1&&NX?.ok&&NX.vid==v.id){
-    if(sparePlaying())return swap(n);
-    return swapWhenReady(n,0);
-  }
-  // no ready spare (backwards swipe, or the spare failed): cover the load with the thumbnail
-  started=false;const tok=++loadTok;
+  // forward swipe with a spare already playing this Short: swap, no cover, no waiting
+  if(NX&&NX.ok&&NX.vid==v.id)return swap(n);
+  // nothing ready (first open, backward swipe, or a spare that is still loading): cover with the thumbnail
+  started=false;userPaused=false;const tok=++loadTok;
   showPoster(v);posterWatch(tok);
   setTimeout(preloadThumbs,0);
-  pos=n;wantId=v.id;SP.loadVideoById(v.id);SP.unMute();setTimeout(prepare,0);
-}
-function sparePlaying(){try{return NX.getPlayerState()==1}catch{return false}}
-function swapWhenReady(n,tries){
-  if(n!=pos+1||!NX||NX.vid!=items[n]?.id)return;
-  if(sparePlaying())return swap(n);
-  if(tries>16){const v=items[n];started=false;const tok=++loadTok;
-    showPoster(v);posterWatch(tok);
-    pos=n;wantId=v.id;SP.loadVideoById(v.id);SP.unMute();setTimeout(prepare,0);return}
-  showPoster(items[n]);
-  setTimeout(()=>swapWhenReady(n,tries+1),50);
+  pos=n;wantId=v.id;SP.loadVideoById(v.id);SP.unMute();try{SP.playVideo()}catch{}
+  setTimeout(prepare,0);
 }
 function swap(n){
-  const old=SP,next=NX,third=NX2;
-  visible(old,false);            // hide before pausing: a paused embed draws its play button
-  old.pauseVideo();
-  NX=third;NX2=old;              // the player we just left becomes the far spare
-  old.vid=items[pos].id;SP=next;pos=n;wantId=items[n].id;
-  clearTimeout(next.rewind);
-  let playing=false;try{playing=next.getPlayerState()==1;if(next.getCurrentTime()>2.5)rewind(next)}catch{rewind(next)}
-  if(next.getPlayerState&&next.getPlayerState()!=1)next.playVideo();
-  if(playing)setTimeout(()=>{try{if(SP===next)next.unMute()}catch{}},120);else next.unMute();
-  visible(SP,true);started=playing;
-  // only uncover a player that is actually running: on the phone a swapped-in player can still be
-  // buffering, paused or re-drawing its own loading screen, and that is what showed through
-  if(playing)fadePoster();else{showPoster(items[n]);watchSwap(n)}
+  const old=SP,next=NX;
+  if(!old||!next||!next.ok)return;
+  NX=null;next.vid=items[n].id;
+  visible(next,true);visible(old,false);   // the running player goes up first: no gap, no black frame
+  SP=next;pos=n;wantId=items[n].id;
+  // build 7: never seek or reload the player we are showing. A seek makes the embed refetch and redraw:
+  // on iOS that was the frozen picture after a swipe, and it is what raises YouTube's centre pause button
+  // for seconds afterwards. The spare is kept at the top while it is still hidden, so the Short starts
+  // where it already is instead of being rewound in front of him.
+  try{next.unMute()}catch{}                // unmute inside the swipe gesture, or iOS keeps it silent
+  let playing=false;try{playing=next.getPlayerState()==1}catch{}
+  if(!playing){try{next.playVideo()}catch{}}
+  clearInterval(next.keepT);
+  try{old.mute()}catch{}
+  try{old.pauseVideo()}catch{}
+  old.vid=items[n-1]?items[n-1].id:old.vid;
+  NX=old;                                  // recycle the player we just left as the new spare
+  keepAtStart(old);
+  started=true;userPaused=false;markSave();see(items[n]);
+  if(playing){poster.hidden=true;poster.classList.remove("hide");watchPlay(n)}  // it was running: make sure nothing pauses it a moment later
+  else{showPoster(items[n]);watchSwap(n)}  // it was not running: fall back to the old way behind the cover
   preloadThumbs();setTimeout(prepare,0);
-  // if the phone will not start it with sound, go back to the one-player way for this session
-  swapTimer=setTimeout(()=>{
-    const g2=SP.getPlayerState();if(tab!="s"||SP!=next||(!SP.isMuted()&&(SP.played||g2==1||g2==3)))return;
-    noSpare=true;const bad=SP;SP=old;NX=NX2=null;pool.length=0;pool.push(old);visible(old,true);
-    try{bad.destroy()}catch{};try{third&&third!==bad&&third.destroy()}catch{};
-    SP.loadVideoById(items[pos].id);SP.unMute()},3000);
 }
-function spareFor(cur,v){          // create one hidden player, or point an existing one at v
-  if(!v)return cur;
-  if(!cur){
-    if(pool.length>=3)return null;
-    const f=frame(v,SHORT+"&autoplay=1&mute=1");f.style.opacity="0.01";f.style.zIndex="0";cover.before(f);
-    cur=shortPlayer(f);cur.vid=v.id;return cur}
-  if(cur.ok&&cur.vid!=v.id){cur.mute();cur.loadVideoById(v.id);cur.vid=v.id}
-  return cur
+function watchPlay(n){                     // a swap can land playing and then drop to paused a moment later
+  clearInterval(playT);const p=SP;let ticks=0;// (a stray pause, or the release also reading as a tap).
+  playT=setInterval(()=>{                  // Never leave YouTube's black paused frame on screen: put the
+    if(SP!==p||pos!==n||userPaused||tab!="s"){clearInterval(playT);return}// thumbnail back and ask it to play.
+    let st=-1;try{st=p.getPlayerState()}catch{}
+    if(st==1||st==3){clearInterval(playT);return}
+    if(ticks>0&&poster.hidden)showPoster(items[n]);   // only once it is really stuck, not a one-frame blip
+    try{p.unMute()}catch{}
+    try{p.playVideo()}catch{}
+    if(++ticks>=6)clearInterval(playT);
+  },200);
 }
-function watchSwap(n){                 // the player we just showed is not playing yet
-  const p=SP;clearTimeout(swapTimer);
-  swapTimer=setTimeout(()=>{
+function watchSwap(n){                     // the player we just showed is not playing yet
+  const p=SP;clearTimeout(fallbackTimer);
+  fallbackTimer=setTimeout(()=>{
     if(tab!="s"||SP!==p)return;
     let st=-1;try{st=p.getPlayerState()}catch{}
-    if(st==1||st==3)return;            // playing, or buffering behind the cover
-    // still not running: load this Short into the visible player the old way, behind the cover
-    showPoster(items[n]);p.loadVideoById(items[n].id);p.unMute();posterWatch(loadTok);
-    swapTimer=setTimeout(()=>{
-      if(tab!="s"||SP!==p)return;let s2=-1;try{s2=p.getPlayerState()}catch{}
-      if(s2==1||s2==3)return;noSpare=true},2000);
-  },450);
+    if(st==1||st==3)return;                // running, or buffering behind the cover
+    showPoster(items[n]);p.loadVideoById(items[n].id);p.unMute();try{p.playVideo()}catch{}
+  },350);
+}
+// a spare must be running (a paused embed draws its chrome) but at the top of its Short,
+// so the swipe starts the video from the beginning without a seek at the moment of the swap
+function keepAtStart(p){
+  clearInterval(p.keepT);
+  p.keepT=setInterval(()=>{
+    if(p===SP){clearInterval(p.keepT);return}
+    try{if(p.getPlayerState()==1&&p.getCurrentTime()>0.6)p.seekTo(0,true)}catch{}},400);
+}
+function spareFor(cur,v){                  // create one hidden player, or point an existing one at v
+  if(!v)return cur;
+  if(!cur){
+    if(pool.length>=2)return null;
+    const f=frame(v,SHORT+"&autoplay=1&mute=1");f.style.opacity="0.01";f.style.zIndex="0";cover.before(f);
+    cur=shortPlayer(f);cur.vid=v.id;keepAtStart(cur);return cur}
+  if(cur.ok&&cur.vid!=v.id){try{cur.mute()}catch{};cur.loadVideoById(v.id);cur.vid=v.id;try{cur.playVideo()}catch{};keepAtStart(cur)}
+  return cur
 }
 function prepare(){
   preloadThumbs();
-  if(noSpare||tab!="s"||!items[pos+1])return;
+  if(tab!="s"||!items[pos+1])return;
   NX=spareFor(NX,items[pos+1]);
-  NX2=spareFor(NX2,items[pos+2]);   // one more Short ready behind the first
 }
 function shortPlayer(f){
   const p=new YT.Player(f,{events:{
     onReady:()=>{p.ok=true;if(p!==SP){p.mute();p.playVideo();return}ready=true;markSave();if(started&&tab=="s"){p.unMute();p.playVideo()}},
     onStateChange:e=>{
       if(p!==SP){
-        // keep the spare playing, but never far from the start of the Short
-        if(e.data==1){clearTimeout(p.rewind);p.rewind=setTimeout(()=>{if(p!==SP)rewind(p)},6000)}
+        // keep the spare running and at the top of the Short, so the swap starts at the beginning
         if(e.data==0)rewind(p);
         return}
       if(tab!="s"){if(e.data==1)p.pauseVideo();return}
@@ -377,8 +382,12 @@ function shortPlayer(f){
         // paused without him asking: the phone or the embed did it, so ask it to play once
         setTimeout(()=>{try{if(SP===p&&!userPaused&&p.getPlayerState()==2)p.playVideo()}catch{}},300)}
       if(e.data==1){const id=p.getVideoData().video_id;if(id&&id!=items[pos].id&&id!=wantId)return p.loadVideoById(items[pos].id)}
-      // the cover goes on only after playback started, so iOS can get its first tap
-      if(e.data==1){startSync();p.played=true;started=true;fadePoster();markSave();see(items[pos]);cover.hidden=false;if(base!=1)p.setPlaybackRate(base);mark();noCaptions(p);setTimeout(prepare,300)}
+      // the cover comes off only when the picture is really moving: a started-but-stalled embed
+      // draws its own splash and title bar, and that is what looked like a freeze
+      if(e.data==1){startSync();p.played=true;started=true;markSave();see(items[pos]);cover.hidden=false;
+        if(base!=1)p.setPlaybackRate(base);mark();noCaptions(p);
+        clearTimeout(p.adv);p.adv=setTimeout(()=>{try{if(SP===p&&p.getCurrentTime()>0.03)fadePoster()}catch{}},120);
+        setTimeout(prepare,300)}
       if(e.data==0){p.seekTo(0);p.playVideo()}},
     onApiChange:()=>noCaptions(p),
     onError:()=>{if(p===SP)load(pos+1)}}});
@@ -422,7 +431,7 @@ function showResults(res){
     if(st)st.hidden=false;
     if(ready&&SP&&SP.loadVideoById){
       wantId=v.id;SP.loadVideoById(v.id);SP.unMute();started=true;markSave();showPoster(v);setTimeout(prepare,0);
-    }else{$("#shorts").replaceChildren();ready=false;SP=NX=NX2=null;pool.length=0;tab="s";render()}
+    }else{$("#shorts").replaceChildren();ready=false;SP=NX=null;pool.length=0;tab="s";render()}
   }},
     el("img",{className:"sthumb",src:thumb(v),alt:""}),
     el("div",{className:"stitle",textContent:dec(v.t)}),el("div",{className:"schan",textContent:name(v)})));
@@ -430,7 +439,7 @@ function showResults(res){
 }
 function resetFeed(){
   items=[];pos=0;
-  $("#shorts").replaceChildren();ready=false;SP=NX=NX2=null;pool.length=0;
+  $("#shorts").replaceChildren();ready=false;SP=NX=null;pool.length=0;
   tab="s";render();
 }
 function openAt(all,i){closeVideo();items=all;pos=i;tab="s";render();load(i)}
@@ -462,20 +471,28 @@ function showShorts(){
   whenYT(()=>SP=shortPlayer(f));
 }
 function gestures(c){
-  let x,y,hold,fast=false,flipped=false,down=false;
-  const stage=()=>c.parentNode;
-  const end=()=>{down=false;clearTimeout(hold);stage().style.transform="";if(fast){SP.setPlaybackRate(base);mark()}};
+  let x,y,hold,fast=false,flipped=false,down=false,moved=false;
+  const end=()=>{down=false;clearTimeout(hold);if(fast){try{SP.setPlaybackRate(base)}catch{};mark()}};
   c.oncontextmenu=e=>e.preventDefault();
-  c.onpointerdown=e=>{x=e.clientX;y=e.clientY;down=true;fast=flipped=false;c.setPointerCapture(e.pointerId);$("#sheet")?.remove();
-    hold=setTimeout(()=>{fast=true;SP.setPlaybackRate(2);mark(true)},400);
-    if(NX?.ok&&items[pos+1]&&NX.vid==items[pos+1].id)rewind(NX)};
+  c.onpointerdown=e=>{x=e.clientX;y=e.clientY;down=true;moved=false;fast=flipped=false;c.setPointerCapture(e.pointerId);$("#sheet")?.remove();
+    hold=setTimeout(()=>{fast=true;try{SP.setPlaybackRate(2)}catch{};mark(true)},400)};
+  // the stage is NOT moved during the drag: a CSS transform on the player iframe is what makes
+  // iOS freeze the picture of a running video. The swipe changes the Short as soon as it passes
+  // the threshold, so the change itself is the feedback and it lands while the finger is down.
   c.onpointermove=e=>{if(!down)return;const dx=e.clientX-x,dy=e.clientY-y;
     if(fast){if(dy>60&&!flipped){flipped=true;base=base==2?1:2;badge.textContent=base==2?"2× ננעל":"חזרה ל-1×"}return}
-    if(Math.hypot(dx,dy)>12){clearTimeout(hold);stage().style.transform=Math.abs(dy)>Math.abs(dx)?`translateY(${dy}px)`:`translateX(${dx}px)`}};
+    if(Math.hypot(dx,dy)>12)clearTimeout(hold);
+    if(Math.abs(dy)>60&&Math.abs(dy)>Math.abs(dx))moved=true;
+    else if(Math.abs(dx)>70&&Math.abs(dx)>Math.abs(dy))moved=true};
   c.onpointercancel=end;
   c.onpointerup=e=>{const dx=e.clientX-x,dy=e.clientY-y,was=fast;end();if(was)return;
-    if(dx>70&&dx>Math.abs(dy))return openChannel(items[pos].c);
-    if(dx<-70&&-dx>Math.abs(dy))return back();
+    // the change happens on release, inside a real user activation: iOS refuses to start an
+    // unmuted player from a pointermove, which leaves the picture stuck behind the cover
+    if(moved){
+      if(Math.abs(dy)>50&&Math.abs(dy)>Math.abs(dx))return load(pos+(dy<0?1:-1));
+      if(dx>70)return openChannel(items[pos].c);
+      if(dx<-70)return back();
+      return}
     if(Math.abs(dy)>50)return load(pos+(dy<0?1:-1));
     if(Math.hypot(dx,dy)<12){if(!started){userPaused=false;started=true;SP?.unMute();SP?.playVideo()}
       else if(SP.getPlayerState()==1){userPaused=true;SP.pauseVideo()}else{userPaused=false;SP.playVideo()}}};
@@ -535,7 +552,7 @@ function render(){
     const k=el("input",{placeholder:"מפתח YouTube API",value:key,dir:"ltr",type:"password"});
     document.body.append(el("div",{id:"modal"},el("div",{},el("button",{textContent:"סגור",onclick:()=>{manage=false;$("#modal").remove()}}),k,el("button",{textContent:"שמור מפתח",onclick:()=>{if(!k.value.trim())return alert("השדה ריק");key=k.value.trim();keep("apiKey",key);manage=false;render();sync()}}),inp,
       el("button",{className:"go",textContent:"הוסף ערוץ",onclick:async()=>{if(!key)return alert("קודם שומרים מפתח");try{await add(inp.value);render();sync()}catch(e){alert(e.message)}}}),
-      ...channels.map(c=>el("div",{className:"row"},avatar(c.id),el("span",{style:"flex:1",textContent:c.name,onclick:()=>openChannel(c.id)}),el("button",{textContent:"הסר",onclick:()=>{if(!confirm("להסיר את "+c.name+"?"))return;channels=channels.filter(x=>x!=c);keep("channels",channels);$("#shorts").replaceChildren();ready=false;SP=NX=NX2=null;pool.length=0;items=[];pos=0;render()}}))))));return}
+      ...channels.map(c=>el("div",{className:"row"},avatar(c.id),el("span",{style:"flex:1",textContent:c.name,onclick:()=>openChannel(c.id)}),el("button",{textContent:"הסר",onclick:()=>{if(!confirm("להסיר את "+c.name+"?"))return;channels=channels.filter(x=>x!=c);keep("channels",channels);$("#shorts").replaceChildren();ready=false;SP=NX=null;pool.length=0;items=[];pos=0;render()}}))))));return}
   const out=el("div");
   if(!filter)kind="v";
   const fill=()=>{
