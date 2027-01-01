@@ -108,13 +108,14 @@ input[type=search]::-webkit-search-cancel-button{display:none}
 #stage{overflow:hidden}#stage iframe{position:absolute;inset:0;pointer-events:none}#poster{z-index:2;opacity:1}#ssearch{position:absolute;top:calc(108px + env(safe-area-inset-top));left:8px;right:auto;bottom:auto;width:44px;height:44px;padding:11px;border-radius:50%;background:#0009;color:#fff;z-index:10}#smodal{position:fixed;inset:0;background:#000a;z-index:14;display:grid;place-items:center;padding:20px}#smodal>div{background:var(--bg);color:var(--fg);border-radius:18px;padding:16px;width:100%;max-height:70dvh;overflow:auto}#ssearch svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2}#cover{z-index:3}#gear,#ssave,#prog,#sheet{z-index:10;pointer-events:auto}#sbar{position:fixed;top:0;left:0;right:0;z-index:13;display:flex;align-items:center;gap:6px;padding:calc(env(safe-area-inset-top) + 6px) 8px 6px;background:#0f0f0f}#sbar input{flex:1;height:38px;border:0;border-radius:19px;background:#212121;color:#fff;font:16px -apple-system,sans-serif;padding:0 14px;outline:none;min-width:0}#sback{width:38px;height:38px;border:0;border-radius:50%;background:transparent;color:#fff;padding:8px;flex:0 0 auto}#sback svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2}#slist{position:fixed;top:calc(env(safe-area-inset-top) + 52px);left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 56px);background:var(--bg);z-index:12;overflow:auto;display:grid;grid-template-columns:1fr 1fr;gap:10px 8px;padding:10px 8px;align-content:start}.scard{display:flex;flex-direction:column;min-width:0}.sthumb{width:100%;aspect-ratio:9/16;object-fit:cover;border-radius:10px;background:#0001;display:block}.smeta{flex:1;min-width:0}.stitle{font:600 13px/1.3 -apple-system,sans-serif;color:var(--fg);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;padding:6px 2px 0}.schan{font:12px/1.4 -apple-system,sans-serif;color:#888;padding:2px 2px 0}
 #poster.up{animation:up .2s ease-out}#poster.down{animation:down .2s ease-out}
 @keyframes up{from{transform:translateY(100%)}}@keyframes down{from{transform:translateY(-100%)}}
+#player.stash{visibility:hidden!important;pointer-events:none!important}
 </style></head><body>
 <div id="splash" aria-hidden="true"><div class="logo"><i></i><svg class="ring" viewBox="0 0 100 100"><circle cx="50" cy="57" r="27" fill="none" stroke="#fff" stroke-width="5"/><path d="M43 45v24l21-12z" fill="#fff"/></svg><svg class="kip" viewBox="0 0 100 100"><path d="M28 36Q50 6 72 36Q50 29 28 36Z" fill="#0a235a" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg></div><b dir="ltr">DatiTube</b></div>
 <p id="status"></p><main id="main"></main>
 <div id="player" hidden></div><div id="shorts" hidden></div>
 <nav></nav>
 <script>
-/* DatiTube build 7 - 2026-12-31 (build 6 + the swap never seeks or reloads the player it shows: the seek was what froze the picture and raised YouTube's centre pause button) */
+/* DatiTube build 8 - 2027-01-01 (build 7 + channel picture and name open the channel, newest/recommended works in search too, a video stays paused across Shorts and resumes, and Shorts exit cleanly) */
 const DEFAULTS="haravshaked AlHamashmaut anafeam haravbenporat HaravSnirGueta Rabbirephaelabouhatseira ravmeireliyahu Haravyosefdeloya RabbiEyalAmrami Rega_Shel_Chochma MyTORAH LetanegB haravassi Haravrefael dorestzion TiferetHatorah HaravOvadiaYosef RabbiRosenblum Micha.Stocks".split(" ");
 const $=s=>document.querySelector(s);
 const dec=s=>{const t=document.createElement("textarea");t.innerHTML=String(s==null?"":s);return t.value};
@@ -201,7 +202,17 @@ function frame(v,extra){
 const whenYT=fn=>window.YT?.Player?fn():setTimeout(whenYT,200,fn);
 let VP,cur,cc=false;
 const noCaptions=p=>{const off=()=>{if(!cc)try{p.setOption("captions","track",{});p.unloadModule("captions")}catch{}};off();setTimeout(off,1200)};
-function closeVideo(){const P=$("#player");P.hidden=true;P.className="";P.removeAttribute("style");document.documentElement.classList.remove("lock");P.replaceChildren();VP=null}
+function closeVideo(){const P=$("#player");stash=null;P.hidden=true;P.className="";P.removeAttribute("style");document.documentElement.classList.remove("lock");P.replaceChildren();VP=null}
+// build 8: going to Shorts used to destroy the video he had open. Now it is paused where it stands and
+// hidden (visibility, not display:none, so iOS keeps the player alive), and it comes back on return.
+let stash=null;
+function stashVideo(){const P=$("#player");if(!P||P.hidden||P.classList.contains("stash"))return;
+  let st=-1;try{st=VP?VP.getPlayerState():-1}catch{}
+  stash={playing:st==1};try{VP&&VP.pauseVideo()}catch{};P.classList.add("stash")}
+function unstashVideo(){if(!stash)return;const st=stash;stash=null;const P=$("#player");
+  if(!P||!VP){closeVideo();return}
+  P.classList.remove("stash");
+  if(st.playing){try{VP.unMute();VP.playVideo()}catch{}}}
 let miniPos=store("miniPos",null);
 function place(P,x,y){const cl=(v,max)=>Math.min(Math.max(v,0),max);
   Object.assign(P.style,{left:cl(x,innerWidth-200)+"px",top:cl(y,innerHeight-180)+"px",right:"auto",bottom:"auto"})}
@@ -218,14 +229,14 @@ function info(){
     same=all.filter(v=>v.c==cur.c).slice(0,20),other=mix(all.filter(v=>v.c!=cur.c)).slice(0,20),more=[];
   for(let i=0;i<20;i++)more.push(...[same[i],other[i]].filter(Boolean));
   $("#rest").replaceChildren(el("div",{className:"now",onclick:()=>mini(false)},el("h3",{textContent:cur.t}),el("small",{textContent:name(cur)})),
-    el("div",{className:"row"},avatar(cur.c),el("button",{style:"flex:1;text-align:start",textContent:name(cur),onclick:e=>{e.stopPropagation();mini(true);openChannel(cur.c)}})),
+    el("div",{className:"row"},avatarLink(cur.c),el("button",{style:"flex:1;text-align:start",textContent:name(cur),onclick:e=>{e.stopPropagation();mini(true);openChannel(cur.c)}})),
     ...more.map(v=>card(v)));
   $("#rest").scrollTop=0
 }
 const glyph=d=>`<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" style="display:block;margin:auto"><path d="${d}"/></svg>`;
 const PLAY=glyph("M8 5v14l11-7z"),PAUSE=glyph("M6 5h4v14H6zM14 5h4v14h-4z");
 function play(v){
-  const P=$("#player");cur=v;P.hidden=false;mini(false);if(ready)SP.pauseVideo();
+  const P=$("#player");cur=v;stash=null;P.classList.remove("stash");P.hidden=false;mini(false);if(ready)SP.pauseVideo();
   if(VP?.loadVideoById){$("#player .end")?.remove();VP.loadVideoById(v.id);info();return}
   const f=frame(v,"&autoplay=1&controls=0&fs=0&iv_load_policy=3"),box=el("div",{className:"box"},f),bar=el("div",{id:"pbar"},
     el("button",{className:"min",textContent:"⌄",ariaLabel:"הקטן",onclick:()=>mini(true)}),el("button",{className:"x",textContent:"✕",ariaLabel:"סגור",onclick:closeVideo}));
@@ -279,8 +290,10 @@ let posterFade,posterGuard,playT;
 function showPoster(v){
   if(!poster||!v)return;
   poster.dataset.id=v.id;
-  const t=thumbOf(v);
-  poster.style.backgroundImage=t?`url("${t}")`:"none";
+  // build 8: hqdefault exists for every video, so the cover is a picture from the first frame.
+  // Leaving it empty is what showed him a black screen while a Short was opening or closing.
+  const t=thumbOf(v)||`https://i.ytimg.com/vi/${v.id}/hqdefault.jpg`;
+  poster.style.backgroundImage=`url("${t}")`;
   poster.hidden=false;poster.classList.remove("hide")}
 function fadePoster(){if(!poster||poster.hidden)return;poster.classList.add("hide");
   clearTimeout(posterFade);posterFade=setTimeout(()=>{poster.hidden=true;poster.classList.remove("hide")},160)}
@@ -329,7 +342,7 @@ function swap(n){
 function watchPlay(n){                     // a swap can land playing and then drop to paused a moment later
   clearInterval(playT);const p=SP;let ticks=0;// (a stray pause, or the release also reading as a tap).
   playT=setInterval(()=>{                  // Never leave YouTube's black paused frame on screen: put the
-    if(SP!==p||pos!==n||userPaused||tab!="s"){clearInterval(playT);return}// thumbnail back and ask it to play.
+    if(SP!==p||pos!==n||userPaused||tab!="s"||gridOpen()){clearInterval(playT);return}// thumbnail back and ask it to play.
     let st=-1;try{st=p.getPlayerState()}catch{}
     if(st==1||st==3){clearInterval(playT);return}
     if(ticks>0&&poster.hidden)showPoster(items[n]);   // only once it is really stuck, not a one-frame blip
@@ -341,7 +354,7 @@ function watchPlay(n){                     // a swap can land playing and then d
 function watchSwap(n){                     // the player we just showed is not playing yet
   const p=SP;clearTimeout(fallbackTimer);
   fallbackTimer=setTimeout(()=>{
-    if(tab!="s"||SP!==p)return;
+    if(tab!="s"||SP!==p||gridOpen())return;
     let st=-1;try{st=p.getPlayerState()}catch{}
     if(st==1||st==3)return;                // running, or buffering behind the cover
     showPoster(items[n]);p.loadVideoById(items[n].id);p.unMute();try{p.playVideo()}catch{}
@@ -369,6 +382,11 @@ function prepare(){
   if(tab!="s"||!items[pos+1])return;
   NX=spareFor(NX,items[pos+1]);
 }
+// build 8: a player left behind when the Shorts stage is rebuilt keeps its own audio alive on iOS.
+// Destroy them, do not just forget the array.
+function killPlayers(){for(const p of pool){try{p.destroy&&p.destroy()}catch{}}
+  pool.length=0;SP=NX=null;ready=false;started=false;userPaused=false;
+  clearInterval(playT);clearTimeout(posterGuard);clearTimeout(swapTimer);clearTimeout(fallbackTimer)}
 function shortPlayer(f){
   const p=new YT.Player(f,{events:{
     onReady:()=>{p.ok=true;if(p!==SP){p.mute();p.playVideo();return}ready=true;markSave();if(started&&tab=="s"){p.unMute();p.playVideo()}},
@@ -378,7 +396,7 @@ function shortPlayer(f){
         if(e.data==0)rewind(p);
         return}
       if(tab!="s"){if(e.data==1)p.pauseVideo();return}
-      if(e.data==2&&started&&!userPaused&&tab=="s"&&p.getIframe().style.opacity=="1"){
+      if(e.data==2&&started&&!userPaused&&tab=="s"&&!gridOpen()&&p.getIframe().style.opacity=="1"){
         // paused without him asking: the phone or the embed did it, so ask it to play once
         setTimeout(()=>{try{if(SP===p&&!userPaused&&p.getPlayerState()==2)p.playVideo()}catch{}},300)}
       if(e.data==1){const id=p.getVideoData().video_id;if(id&&id!=items[pos].id&&id!=wantId)return p.loadVideoById(items[pos].id)}
@@ -399,22 +417,32 @@ const mix=a=>a.sort((x,y)=>r(x)-r(y));
 const fresh=()=>mix(list(["UUSH"]));
 document.addEventListener("visibilitychange",()=>{if(document.hidden)away=Date.now();else if(away&&Date.now()-away>18e5){rank=new Map();if($("#player").hidden&&tab!="s")render();sync()}});
 let sres=null,sFrom=false;
-function sbarOpen(){
+// build 8: while the results grid is open nothing may quietly start the Short again
+const gridOpen=()=>!!document.querySelector("#slist");
+let sq="";
+function makeSbar(focus){
   const S=$("#shorts");if(!S||$("#sbar"))return;
-  const inp=el("input",{id:"sbarin",type:"search",placeholder:"חיפוש ב-Shorts שלי",dir:"auto",autocomplete:"off"});
+  const inp=el("input",{id:"sbarin",type:"search",placeholder:"חיפוש ב-Shorts שלי",dir:"auto",autocomplete:"off",value:sq});
   S.append(el("div",{id:"sbar"},el("button",{id:"sback",ariaLabel:"חזרה",onclick:sbarClose},icon("back")),inp));
-  inp.focus();
+  if(focus)inp.focus();
   inp.onkeydown=e=>{if(e.key=="Enter"){srun(inp.value)}};
 }
-function sbarClose(){$("#sbar")?.remove();closeResults();sFrom=false}
-function closeResults(){$("#slist")?.remove();const st=$("#stage");if(st)st.hidden=false;if(ready&&started&&tab=="s")try{SP.playVideo()}catch{}}
+const sbarOpen=()=>makeSbar(true);
+// build 8: one place that puts the Shorts stage back the way the feed expects it. Before this, a search
+// grid removed from the wrong path left #stage hidden behind an empty black #shorts, and the Short he
+// opened from search kept playing underneath.
+function resetShortsSearch(){
+  $("#slist")?.remove();$("#sbar")?.remove();sFrom=false;sres=null;
+  const st=$("#stage");if(st)st.hidden=false;
+}
+function sbarClose(){resetShortsSearch();if(ready&&started&&tab=="s")try{SP.unMute();SP.playVideo()}catch{}}
 function back(){
-  if($("#slist")){closeResults();return}
-  if(sFrom&&sres&&sres.length){showResults(sres);return}
-  if(tab=="s"){tab="v";render();return}
+  if($("#slist")){sbarClose();return}                       // the results grid: back to the Shorts feed
+  if(sFrom&&sres&&sres.length){showResults(sres);return}    // a Short opened from search: back to the results
+  if(tab=="s"){tab="v";resetShortsSearch();render();unstashVideo();return}
 }
 function srun(q){
-  q=dec(q||"").trim();if(!q)return;
+  q=dec(q||"").trim();if(!q)return;sq=q;
   const nq=q.toLowerCase();
   const all=list(["UUSH"]);            // only the Shorts already synced from the user's own channels
   const res=all.filter(v=>dec(v.t||"").toLowerCase().includes(nq)||name(v).toLowerCase().includes(nq));
@@ -423,7 +451,8 @@ function srun(q){
 }
 function showResults(res){
   const S=$("#shorts");$("#slist")?.remove();
-  sres=res;sFrom=true;
+  sres=res;sFrom=true;makeSbar(false);   // a grid must always carry its own way back
+  clearInterval(playT);clearTimeout(fallbackTimer);
   if(ready)try{SP.pauseVideo()}catch{}
   const st=$("#stage");if(st)st.hidden=true;
   const cards=res.map((v,i)=>el("div",{className:"scard",onclick:()=>{
@@ -431,7 +460,7 @@ function showResults(res){
     if(st)st.hidden=false;
     if(ready&&SP&&SP.loadVideoById){
       wantId=v.id;SP.loadVideoById(v.id);SP.unMute();started=true;markSave();showPoster(v);setTimeout(prepare,0);
-    }else{$("#shorts").replaceChildren();ready=false;SP=NX=null;pool.length=0;tab="s";render()}
+    }else{killPlayers();$("#shorts").replaceChildren();tab="s";render()}
   }},
     el("img",{className:"sthumb",src:thumb(v),alt:""}),
     el("div",{className:"stitle",textContent:dec(v.t)}),el("div",{className:"schan",textContent:name(v)})));
@@ -439,10 +468,10 @@ function showResults(res){
 }
 function resetFeed(){
   items=[];pos=0;
-  $("#shorts").replaceChildren();ready=false;SP=NX=null;pool.length=0;
+  killPlayers();$("#shorts").replaceChildren();
   tab="s";render();
 }
-function openAt(all,i){closeVideo();items=all;pos=i;tab="s";render();load(i)}
+function openAt(all,i){stashVideo();items=all;pos=i;tab="s";render();load(i)}
 function openChannel(id){filter=id;tab="v";shown=30;q="";render();scrollTo(0,0)}
 function settings(){
   const close=()=>$("#sheet")?.remove();if($("#sheet"))return close();
@@ -460,9 +489,12 @@ function progress(){
   clearInterval(progress.t);progress.t=setInterval(()=>{if(tab=="s"&&ready&&SP?.getDuration?.())fill.style.width=SP.getCurrentTime()/SP.getDuration()*100+"%"},200);
   return p
 }
+// build 8: no Short may keep playing once he is not looking at Shorts
+function hushShorts(){try{SP&&SP.pauseVideo()}catch{}
+  for(const p of pool){try{p.mute&&p.mute()}catch{}}}
 function showShorts(){
   const S=$("#shorts");S.hidden=false;S.classList.remove("off");
-  if(S.firstChild){if(ready&&started)SP.playVideo();return}
+  if(S.firstChild){if(ready&&started)try{SP.unMute();SP.playVideo()}catch{};return}
   if(!items.length)items=fresh();if(!items.length){S.hidden=true;return}
   if(!items[pos])pos=0;const f=frame(items[pos],SHORT);
   cover=el("div",{id:"cover"});badge=el("div",{id:"badge"});sbtn=el("button",{id:"ssave",ariaLabel:"שמירה",onclick:()=>{toggleSave(items[pos]);markSave()}},icon("saved"));markSave();poster=el("div",{id:"poster",hidden:true});
@@ -495,10 +527,12 @@ function gestures(c){
       return}
     if(Math.abs(dy)>50)return load(pos+(dy<0?1:-1));
     if(Math.hypot(dx,dy)<12){if(!started){userPaused=false;started=true;SP?.unMute();SP?.playVideo()}
-      else if(SP.getPlayerState()==1){userPaused=true;SP.pauseVideo()}else{userPaused=false;SP.playVideo()}}};
+      else if(SP.getPlayerState()==1){userPaused=true;SP.pauseVideo()}else{userPaused=false;SP?.unMute();SP.playVideo()}}};
 }
 document.addEventListener("gesturestart",e=>e.preventDefault());
 const avatar=id=>el("img",{className:"av",alt:"",src:channels.find(c=>c.id==id)?.img||""});
+// the same avatar, but a tap on it opens the channel instead of playing the video
+const avatarLink=id=>{const a=avatar(id);a.onclick=e=>{e.stopPropagation();mini(true);openChannel(id)};return a};
 const durs=store("durs",{}),want=new Set();let durTimer;
 const clock=iso=>{const [d=0,h=0,m=0,x=0]=(iso.match(/P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?/)||[]).slice(1).map(n=>+n||0);
   const H=d*24+h,p=n=>String(n).padStart(2,"0");return H||m||x?(H?H+":"+p(m):m)+":"+p(x):""};
@@ -533,16 +567,16 @@ function card(v,open){
   const m=el("button",{className:"mark"+(isSaved(v)?" on":""),ariaLabel:"שמירה",onclick:e=>{e.stopPropagation();toggleSave(v);m.classList.toggle("on");if(tab=="m")render()}},icon("saved"));
   return el("div",{className:"v",onclick:()=>typeof open=="function"?open():play(v)},
     el("div",{className:"th"},el("img",{className:"t",src:thumb(v),loading:"lazy",alt:""}),duration(v.id,v.dur),seen.has(v.id)?el("span",{className:"seen",textContent:"נצפה"}):""),
-    el("div",{className:"info"},avatar(v.c),el("div",{},el("div",{textContent:dec(v.t)}),el("small",{textContent:name(v)+" · "+ago(v.d)})),m))
+    el("div",{className:"info"},avatarLink(v.c),el("div",{},el("div",{textContent:dec(v.t)}),el("small",{},el("span",{className:"chlink",textContent:name(v),onclick:e=>{e.stopPropagation();mini(true);openChannel(v.c)}})," · "+ago(v.d))),m))
 }
 const title=t=>el("header",{},el("img",{src:"icon.png",alt:""}),t);
 function icon(k){const s=document.createElementNS("http://www.w3.org/2000/svg","svg");s.setAttribute("viewBox","0 0 24 24");s.innerHTML=`<path d="${ICON[k]}"/>`;return s}
 function render(){
   if(tab!="c")$("#modal")?.remove();
   const M=$("#main");
-  if(!$("nav").firstChild||$("nav").dataset.tab!=tab){$("nav").dataset.tab=tab;$("nav").replaceChildren(...[["v","דף הבית","home"],["s","Shorts","shorts"],["c","ערוצים","subs"],["m","שמורים","saved"]].map(([k,t,i])=>el("button",{className:tab==k?"on":"",onclick:()=>{if(k=="c"&&tab=="c"&&manage&&Date.now()-held<1500)return;tab=k;manage=false;shown=30;filter="";sFrom=false;$("#slist")?.remove();$("#sbar")?.remove();if(k=="s")closeVideo();else if(!$("#player").hidden)mini(true);if(k=="s"){const all=fresh();if(!SP||items.length!=all.length){const id=items[pos]?.id;items=all;pos=Math.max(0,all.findIndex(v=>v.id==id))}}render();scrollTo(0,0)}},icon(i),t)));onHold($("nav").children[2],()=>{held=Date.now();tab="c";manage=true;closeVideo();render()})}
+  if(!$("nav").firstChild||$("nav").dataset.tab!=tab){$("nav").dataset.tab=tab;$("nav").replaceChildren(...[["v","דף הבית","home"],["s","Shorts","shorts"],["c","ערוצים","subs"],["m","שמורים","saved"]].map(([k,t,i])=>el("button",{className:tab==k?"on":"",onclick:()=>{if(k=="c"&&tab=="c"&&manage&&Date.now()-held<1500)return;tab=k;manage=false;shown=30;filter="";resetShortsSearch();if(k=="s"){stashVideo();const all=fresh();if(!SP||items.length!=all.length){const id=items[pos]?.id;items=all;pos=Math.max(0,all.findIndex(v=>v.id==id))}}else unstashVideo();render();scrollTo(0,0)}},icon(i),t)));onHold($("nav").children[2],()=>{held=Date.now();tab="c";manage=true;closeVideo();render()})}
   if(tab=="s"){M.replaceChildren();showShorts();return}
-  $("#shorts").classList.add("off");if(ready)SP.pauseVideo();
+  $("#shorts").classList.add("off");hushShorts();
   if(tab=="m"){M.replaceChildren(title("שמורים"),...(saved.length?saved.map(v=>card(v)):[el("p",{textContent:"לוחצים על סימן השמירה ליד סרטון, והוא יופיע כאן."})]));return}
   if(tab=="c"){
     $("#modal")?.remove();
@@ -552,19 +586,19 @@ function render(){
     const k=el("input",{placeholder:"מפתח YouTube API",value:key,dir:"ltr",type:"password"});
     document.body.append(el("div",{id:"modal"},el("div",{},el("button",{textContent:"סגור",onclick:()=>{manage=false;$("#modal").remove()}}),k,el("button",{textContent:"שמור מפתח",onclick:()=>{if(!k.value.trim())return alert("השדה ריק");key=k.value.trim();keep("apiKey",key);manage=false;render();sync()}}),inp,
       el("button",{className:"go",textContent:"הוסף ערוץ",onclick:async()=>{if(!key)return alert("קודם שומרים מפתח");try{await add(inp.value);render();sync()}catch(e){alert(e.message)}}}),
-      ...channels.map(c=>el("div",{className:"row"},avatar(c.id),el("span",{style:"flex:1",textContent:c.name,onclick:()=>openChannel(c.id)}),el("button",{textContent:"הסר",onclick:()=>{if(!confirm("להסיר את "+c.name+"?"))return;channels=channels.filter(x=>x!=c);keep("channels",channels);$("#shorts").replaceChildren();ready=false;SP=NX=null;pool.length=0;items=[];pos=0;render()}}))))));return}
+      ...channels.map(c=>el("div",{className:"row"},avatar(c.id),el("span",{style:"flex:1",textContent:c.name,onclick:()=>openChannel(c.id)}),el("button",{textContent:"הסר",onclick:()=>{if(!confirm("להסיר את "+c.name+"?"))return;channels=channels.filter(x=>x!=c);keep("channels",channels);killPlayers();$("#shorts").replaceChildren();items=[];pos=0;render()}}))))));return}
   const out=el("div");
   if(!filter)kind="v";
   const fill=()=>{
     const s=q.toLowerCase();
     const all=list(filter&&kind=="s"?["UUSH"]:q?["UULF","UULV","UUSH"]:["UULF","UULV"]).filter(v=>(v.t+" "+name(v)).toLowerCase().includes(s));
-    if(!q&&!filter&&order=="mix")mix(all);
+    if(order=="mix")mix(all);        // build 8: the newest/recommended choice filters search results too, not only the home feed
     out.replaceChildren(...all.slice(0,shown).map((v,i)=>card(v,filter&&kind=="s"?()=>openAt(all,i):null)),all.length>shown?el("button",{textContent:"עוד",onclick:()=>{shown+=30;fill()}}):"")};
   const inp=el("input",{className:"search",type:"search",placeholder:"חיפוש בערוצים שלי",value:q,oninput:()=>{q=inp.value;x.hidden=!q;shown=30;fill()}}),
     x=el("button",{textContent:"✕",ariaLabel:"ניקוי החיפוש",hidden:!q,onclick:()=>{inp.value=q="";x.hidden=true;shown=30;fill();inp.focus()}});
   const head=filter?el("div",{},el("div",{className:"row"},avatar(filter),el("h3",{style:"flex:1",textContent:name({c:filter})}),el("button",{textContent:"‹",ariaLabel:"חזרה",onclick:()=>openChannel("")})),
     ...[["v","סרטונים"],["s","Shorts"]].map(([k,t])=>el("button",{className:kind==k?"go":"",textContent:t,onclick:()=>{kind=k;shown=30;render()}}))):"";
-  const chips=filter?"":el("div",{className:"chips"},...[["mix","מומלצים"],["new","חדשים"]].map(([k,t])=>el("button",{className:order==k?"go":"",textContent:t,onclick:()=>{order=k;if(k=="mix")rank=new Map();shown=30;render()}})));
+  const chips=el("div",{className:"chips"},...[["mix","מומלצים"],["new","חדשים"]].map(([k,t])=>el("button",{className:order==k?"go":"",textContent:t,onclick:()=>{order=k;if(k=="mix")rank=new Map();shown=30;render()}})));
   M.replaceChildren(filter?"":title("DatiTube"),head,el("div",{className:"sw"},inp,x),chips,out);fill()
 }
 async function avatars(){
